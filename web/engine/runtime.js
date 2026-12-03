@@ -1,10 +1,11 @@
 import { openPackage } from './content.js';
 import { createState } from './state.js';
-import { requireThat } from './diagnostics.js';
+import { EngineError, requireThat } from './diagnostics.js';
+import { playAction } from './story.js';
 
 /** Same lifecycle for production, isolated preview and headless tests. */
 export function createEngine({ open = openPackage, presentation, mode = 'production', language } = {}) {
-  let active, busy = false, generation = 0;
+  let active, busy = false, generation = 0, job, prompt;
   const trace = [];
   function record(type, ref) {
     trace.push({ type, ref, generation, stateSequence: active.state.inspect().sequence });
@@ -23,7 +24,7 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
   }
   function viewState(ctx) {
     const enabled = ctx.prepared.scene.objects.filter(o => ctx.state.allows(o.when)).map(o => o.id);
-    return { enabled, completed: ctx.state.inspect().earned.completed };
+    return { enabled, locked: !!job && ctx === active, completed: ctx.state.inspect().earned.completed };
   }
   async function stage(pkg, chapter, profile, scene, state) {
     try {
@@ -35,8 +36,9 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
       throw error;
     }
   }
-  function activate(next, fresh = false) {
+  function activate(next, fresh = false, owner) {
     const token = generation + 1;
+    if (job && job !== owner) { cancel(); job = undefined; }
     next.view?.show(viewState(next), id => interact(id, token));
     if (fresh) trace.length = 0;
     else if (active) record('scene.exited', `scene:${active.prepared.scene.id}`);
@@ -58,6 +60,7 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
     return exclusive(async () => {
       requireThat(mode !== 'production' && active, 'PREVIEW.CONTEXT', 'No active preview context.');
       requireThat(active.pkg.manifest.revision === expectedRunningRevision, 'REVISION.STALE', 'The running revision has changed.');
+      requireThat(!job,'ENGINE.BUSY','Refresh requires an idle gameplay checkpoint.');
       const pkg = await open(root, { mode, language, expectedRevision: revision });
       requireThat(pkg.manifest.packageId === active.pkg.manifest.packageId, 'ENTRY.PACKAGE', 'A refresh cannot switch packages.');
       const context = status().context, { chapter, profile } = await pkg.entry(context.chapter, context.profile);
@@ -69,35 +72,56 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
       activate({ pkg, chapter, profile, prepared, state: active.state, view });
     });
   }
+  function cancel() {
+    job?.abort(new EngineError('ACTION.CANCELLED', 'Action cancelled.'));
+  }
   async function interact(id, token = generation) {
-    return exclusive(async () => {
-      requireThat(active && token === generation, 'ACTION.STALE', 'Interaction belongs to an inactive scene.');
-      const { prepared, pkg, chapter, profile, state, view } = active;
-      const obj = prepared.scene.objects.find(o => o.id === id);
-      requireThat(obj && state.allows(obj.when), 'ACTION.UNAVAILABLE', 'Interaction is unavailable.');
-      const { type, params } = obj.action;
-      if (type === 'core:run-event') {
-        const event = prepared.events.get(params.event);
-        if (event.once && state.hasRun(params.event)) return 'skipped';
-        record('event.started', params.event);
-        state.applyEvent(params.event, event);
-        record('state.committed', params.event);
-        record('event.completed', params.event);
-      } else if (type === 'core:transition') {
-        activate(await stage(pkg, chapter, profile, params.scene, state));
-        return 'active';
-      } else if (type === 'core:complete-chapter') {
-        if (!state.complete()) return 'skipped';
-        record('chapter.completed', `chapter:${chapter.id}`);
-      }
-      view?.update(viewState(active));
-      return 'completed';
-    });
+    requireThat(active && token === generation, 'ACTION.STALE', 'Interaction belongs to an inactive scene.');
+    requireThat(!job && !busy, 'ENGINE.BUSY', 'Another operation is in progress.');
+    const ctx = active, { prepared, pkg, chapter, profile, state, view } = ctx;
+    const obj = prepared.scene.objects.find(o => o.id === id);
+    requireThat(obj && state.allows(obj.when), 'ACTION.UNAVAILABLE', 'Interaction is unavailable.');
+    const owner = new AbortController(), { signal } = owner;
+    const changed = () => { if (ctx === active) view?.update(viewState(ctx)); };
+    function ask(line) {
+      signal.throwIfAborted();
+      return new Promise((resolve,reject) => {
+        function settle(fn,arg) {
+          if (prompt?.line !== line) return;
+          prompt = undefined; signal.removeEventListener('abort',abort); view?.dialogue?.(null); fn(arg);
+        }
+        const abort = () => settle(reject,signal.reason);
+        const respond = choice => {
+          if (prompt?.line !== line || signal.aborted) return false;
+          if (line.choices.length ? !line.choices.some(c=>c.id === choice) : choice !== null) return false;
+          settle(resolve,choice); return true;
+        };
+        prompt = { line,respond }; signal.addEventListener('abort',abort,{ once:true });
+        view?.dialogue?.(line,respond,cancel);
+      });
+    }
+    job = owner;
+    try {
+      changed();
+      const {destination,outcome} = await playAction(obj.action, { state, library:prepared.library, text:pkg.text,
+        record:(type,ref)=>{ if (active === ctx) record(type,ref); }, changed, signal, ask, chapter:`chapter:${chapter.id}`,
+        focus:params=>{
+          requireThat(view?.focus,'FOCUS.UNAVAILABLE','This sequence requires a camera completion signal.');
+          return view.focus(params,signal);
+        }, feedback:message=>view?.feedback?.(message),
+        stageScene:scene=>stage(pkg,chapter,profile,scene,state) });
+      if (signal.aborted) { destination?.view?.dispose(); signal.throwIfAborted(); }
+      if (destination) { activate(destination,false,owner); return 'active'; }
+      return outcome;
+    } catch (error) {
+      if (signal.aborted) return 'cancelled';
+      throw error;
+    } finally { if (job === owner) { job = undefined; changed(); } }
   }
   function inspect() {
-    return { ...status(), state: active?.state.inspect() ?? null, events: structuredClone(trace),
+    return { ...status(), state: active?.state.inspect() ?? null, events: structuredClone(trace), dialogue: structuredClone(prompt?.line ?? null),
       diagnostics: active?.pkg.diagnostics() ?? [], enabled: active ? viewState(active).enabled : [], assets: active ? [...active.prepared.media.values()]
         .map(({ id, path, placeholder }) => ({ id, path, placeholder })) : [] };
   }
-  return { enter, interact, refresh, status, inspect };
+  return { enter, interact, refresh, status, inspect, cancel, catalogue: () => active?.pkg.contracts.catalogue };
 }

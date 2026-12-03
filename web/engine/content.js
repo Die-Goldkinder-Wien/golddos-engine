@@ -1,6 +1,7 @@
 import { loadContracts } from '../contracts/validate.js';
 import { EngineError, requireThat, diagnostic, ptr } from './diagnostics.js';
 import { parseDocument } from './json.js';
+import { calls, checkDialogue } from './story-content.js';
 
 const PATH = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/;
 const kinds = ['game', 'chapter', 'scene', 'profile', 'location', 'event'];
@@ -20,7 +21,6 @@ export function packageURL(root, relative) {
 }
 
 export async function openPackage(root, options = {}) {
-  const contracts = options.contracts ?? await loadContracts();
   const base = new URL(root, globalThis.document?.baseURI);
   requireThat(/^https?:$/.test(base.protocol) && base.pathname.endsWith('/') && !base.search && !base.hash,
     'PATH.ROOT', 'Content root must be an HTTP directory URL ending in /.');
@@ -42,6 +42,7 @@ export async function openPackage(root, options = {}) {
     return binary ? data : parseDocument(data, where(file));
   }
   manifest = freezeJSON(await read('manifest.json'));
+  const contracts = options.contracts ?? await loadContracts(manifest?.schemaSet ?? '', where('manifest.json', null, '/schemaSet'));
   contracts.check('manifest', manifest, where('manifest.json'));
   contracts.compatible(manifest, where('manifest.json'));
   requireThat(options.expectedRevision === undefined || manifest.revision === options.expectedRevision,
@@ -53,7 +54,8 @@ export async function openPackage(root, options = {}) {
     requireThat(own(definitions, ref), 'REF.MISSING', `Unknown ${ref}.`, source);
   }
   for (const ref of Object.keys(definitions)) {
-    requireThat(kinds.includes(ref.split(':')[0]), 'SCHEMA.KIND', `Unsupported definition ${ref}.`, where('manifest.json', null, `/definitions/${ptr(ref)}`));
+    const allowed = manifest.schemaSet === '1.0.0' ? kinds : [...kinds, 'speaker', 'dialogue'];
+    requireThat(allowed.includes(ref.split(':')[0]), 'SCHEMA.KIND', `Unsupported definition ${ref}.`, where('manifest.json', null, `/definitions/${ptr(ref)}`));
   }
   reference(manifest.entryGame, 'game', where('manifest.json', null, '/entryGame'));
   const registry = await read(manifest.assetRegistry);
@@ -118,6 +120,11 @@ export async function openPackage(root, options = {}) {
       link(doc.chapter, 'chapter', '/chapter'); link(doc.scene, 'scene', '/scene');
     } else if (doc.kind === 'location') {
       assetRef(doc.background, at(ref, '/background'));
+      const ids = new Set();
+      (doc.layers ?? []).forEach((layer, i) => {
+        requireThat(!ids.has(layer.id), 'ID.DUPLICATE', 'Duplicate layer ID.', at(ref, `/layers/${i}/id`));
+        ids.add(layer.id); assetRef(layer.asset, at(ref, `/layers/${i}/asset`));
+      });
     } else if (doc.kind === 'scene') {
       link(doc.location, 'location', '/location');
       text(doc.title, at(ref, '/title'));
@@ -127,14 +134,18 @@ export async function openPackage(root, options = {}) {
         requireThat(!ids.has(obj.id), 'ID.DUPLICATE', `Duplicate instance ${obj.id}.`, at(ref, `${path}/id`));
         ids.add(obj.id);
         assetRef(obj.asset, at(ref, `${path}/asset`)); text(obj.label, at(ref, `${path}/label`));
-        if (obj.when) checkCall(obj.when, 'condition', at(ref, `${path}/when`));
-        checkCall(obj.action, 'action', at(ref, `${path}/action`));
-        for (const field of ['event', 'scene']) if (own(obj.action.params, field)) {
-          link(obj.action.params[field], field, `${path}/action/params/${field}`);
-        }
       });
-    } else if (doc.kind === 'event') {
-      doc.effects.forEach((effect, i) => checkCall(effect, 'effect', at(ref, `/effects/${i}`)));
+    } else if (doc.kind === 'speaker') text(doc.name, at(ref, '/name'));
+    else if (doc.kind === 'dialogue') {
+      checkDialogue(doc, p => at(ref, p), link, text);
+      for (const key of ['engine.next','engine.cancel']) text(key, at(ref));
+    }
+    for (const [call, role, path] of calls(doc)) {
+      checkCall(call, role, at(ref, path));
+      for (const field of ['event', 'scene', 'dialogue']) if (own(call.params, field)) {
+        link(call.params[field], field, `${path}/params/${field}`);
+      }
+      if (call.type === 'core:feedback') text(call.params.text, at(ref, `${path}/params/text`));
     }
   }
   async function definition(ref) {
@@ -165,21 +176,32 @@ export async function openPackage(root, options = {}) {
   async function prepareScene(chapter, sceneRef) {
     requireThat(chapter.scenes.includes(sceneRef), 'REF.MEMBERSHIP', `Scene ${sceneRef} is outside this chapter.`);
     const scene = await definition(sceneRef), location = await definition(scene.location);
-    const events = new Map();
-    for (const [i, obj] of scene.objects.entries()) {
-      const source = at(sceneRef, `/objects/${i}/action/params/scene`);
-      if (obj.when) flag(chapter, obj.when.params.key, at(sceneRef, `/objects/${i}/when/params/key`));
-      if (obj.action.type === 'core:transition') requireThat(chapter.scenes.includes(obj.action.params.scene),
-        'REF.MEMBERSHIP', 'Exit target is outside this chapter.', source);
-      if (obj.action.type === 'core:run-event') {
-        const ref = obj.action.params.event, event = await definition(ref);
-        event.effects.forEach((e, j) => flag(chapter, e.params.key, at(ref, `/effects/${j}/params/key`)));
-        events.set(ref, event);
+    const library = new Map(), visiting = new Set();
+    async function prepare(ref, doc) {
+      if (library.has(ref)) return;
+      visiting.add(ref);
+      if (doc.kind === 'dialogue') {
+        for (const node of Object.values(doc.nodes)) library.set(node.speaker, await definition(node.speaker));
       }
+      for (const [call, , path] of calls(doc)) {
+        const p = call.params;
+        if (own(p, 'key')) flag(chapter, p.key, at(ref, `${path}/params/key`));
+        if (p.scene) requireThat(chapter.scenes.includes(p.scene), 'REF.MEMBERSHIP', 'Exit target is outside this chapter.', at(ref, `${path}/params/scene`));
+        if (p.target) requireThat(scene.objects.some(o => o.id === p.target && o.x >= 0 && o.x <= location.width && o.y >= 0 && o.y <= location.height),
+          'FOCUS.TARGET', 'Focus target must have an anchor inside the active location.', at(ref, `${path}/params/target`));
+        const child = p.event ?? p.dialogue;
+        if (child) {
+          requireThat(!visiting.has(child), 'SEQUENCE.CYCLE', 'Recursive action invocation.', at(ref, path));
+          await prepare(child, await definition(child));
+        }
+      }
+      visiting.delete(ref); library.set(ref, doc);
     }
+    await prepare(sceneRef, scene);
     const media = new Map();
-    await Promise.all([...new Set([location.background, ...scene.objects.map(o => o.asset)])].map(async id => media.set(id, await resolveAsset(id))));
-    return { scene, location, events, media };
+    const ids = [location.background, ...(location.layers ?? []).map(l => l.asset), ...scene.objects.map(o => o.asset)];
+    await Promise.all([...new Set(ids)].map(async id => media.set(id, await resolveAsset(id))));
+    return { scene, location, library, media };
   }
   async function gameplaySignature() {
     // Conservative v1: even presentation edits inside a definition may require reset.

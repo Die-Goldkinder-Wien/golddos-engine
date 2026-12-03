@@ -1,0 +1,6 @@
+{
+  "kind":"event","id":"cross","once":false,"steps":[
+    {"type":"core:focus","params":{"target":"gate"}},
+    {"type":"core:transition","params":{"scene":"scene:platform"},"when":{"type":"core:flag","params":{"key":"admitted","value":true}}}
+  ]
+}

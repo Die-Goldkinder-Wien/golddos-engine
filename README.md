@@ -1,6 +1,6 @@
 # GoldDOS Engine
 
-M0 is a playable, statically deployable two-scene adventure and the first Engine-owned contract release for GoldDOS Studio.
+A statically deployable browser adventure engine with two playable reference packages.
 
 ## Play
 
@@ -10,11 +10,15 @@ Serve **`web/`** as an ordinary static site. For example, from this checkout:
 python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 ```
 
-Open <http://127.0.0.1:8000/>. Activate the switch in Raum A to enable the exit. In Raum B, return or finish the chapter. Use the artwork or keyboard-accessible controls below it. On a narrow viewport, drag the scene horizontally. The same directory works under a URL prefix. Deployment needs no npm, build, database, CDN or Studio.
+- **[M1: Waystation](http://127.0.0.1:8000/adventure.html)** — talk to the information desk. Decline or request access, finish the dialogue and try the gate. Returning to the desk offers a different choice after admission.
+- **[M0: Conformance fixture](http://127.0.0.1:8000/)** — operate the switch in Raum A, then follow the exit to Raum B.
+
+Use the artwork or keyboard-accessible HUD buttons. On a narrow viewport, drag the scene horizontally. The same directory works under a URL prefix. Deployment needs no npm, build, database, CDN or Studio.
 
 ## Shared contracts and preview
 
 - [`web/contracts/1.0.0/`](web/contracts/1.0.0/) — versioned JSON Schema and capability catalogue.
+- [`web/contracts/1.1.0/`](web/contracts/1.1.0/) and [Studio handoff](docs/m1-contracts.md) — dialogue, action sequences, layers and HUD configuration.
 - [`web/content/`](web/content/) — replaceable runtime package and golden R1 fixture.
 - [`docs/m0-contracts.md`](docs/m0-contracts.md) — package entry, validation, supported semantics, expected trace and requirement references.
 - [`docs/preview-v1.md`](docs/preview-v1.md) — same-origin Studio integration, messages, receipts and snapshot publication.
@@ -24,6 +28,8 @@ For **development only**, Node 24 can serve a paired preview with immutable test
 
 ```sh
 node tools/serve-fixture.mjs
+# For a paired M1 preview instead of M0:
+node tools/serve-fixture.mjs 8000 --adventure
 ```
 
 Open <http://127.0.0.1:8000/gold/dev/> for standalone preview; Studio pairs with a separate tab at that URL using a session fragment. The fixture host binds loopback and provides its own approved origin. Deploy only `web/` for production.
@@ -43,4 +49,4 @@ Browser tests start and stop their own loopback fixture host. A Linux CI runner 
 
 ## Milestone boundary
 
-Shared runtime code lives under `web/engine/`; the bridge and its schema live under `dev/`. M0 implements chapter flags, once-only events, completion, entry profiles, scene navigation and static 2D assets. There are no persistent saves, dialogue/inventory systems, general sequence interpreter or Three.js renderer in this milestone.
+Shared runtime code lives under `web/engine/`; the bridge and its schema live under `dev/`. M1 supports ordered and conditional actions, modal dialogue, camera focus and 2D layers. Chapter state is in memory. Inventory, persistent saves, parallel sequences and Three.js rendering are outside this release.

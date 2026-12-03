@@ -4,7 +4,7 @@ const mutations = new Set(['selectContext','refresh','reset']);
 export const channelName = id => `golddos.preview.v1.${id}`;
 
 /** Attach only from the development entry point, after origin and session pairing. */
-export function attachBridge({ channel, origin, sessionId, engine, catalogue, validate, revisionRoot }) {
+export function attachBridge({ channel, origin, sessionId, engine, catalogue, schemaSets = [catalogue.schemaSet], validate, revisionRoot }) {
   const instanceId = crypto.randomUUID(), receipts = new Map(), diagnostics = [];
   function failure(error) {
     const d = diagnostic(error); diagnostics.push(d);
@@ -13,7 +13,10 @@ export function attachBridge({ channel, origin, sessionId, engine, catalogue, va
   }
   async function run({ operation, payload: p }) {
     const current = engine.status();
-    if (operation === 'hello') return { engineApi: catalogue.engineApi, schemaSet: catalogue.schemaSet, capabilities: catalogue.capabilities };
+    if (operation === 'hello') {
+      const release = engine.catalogue() ?? catalogue;
+      return { engineApi: release.engineApi, schemaSet: release.schemaSet, schemaSets, capabilities: release.capabilities };
+    }
     if (operation === 'status') return {};
     if (operation === 'inspect') {
       const inspection = engine.inspect();
