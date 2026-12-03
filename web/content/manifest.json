@@ -1,0 +1,14 @@
+{
+  "packageId": "conformance", "packageVersion": "1.0.0", "revision": "r1", "schemaSet": "1.0.0",
+  "requires": { "major": 1, "minMinor": 0, "capabilities": {
+    "core:run-event": 1, "core:set-flag": 1, "core:transition": 1, "core:flag": 1, "core:complete-chapter": 1
+  } },
+  "entryGame": "game:demo",
+  "definitions": {
+    "game:demo": "game.json", "chapter:one": "chapter.json",
+    "scene:a": "scenes/a.json", "scene:b": "scenes/b.json",
+    "location:shared": "location.json", "event:arm": "arm.json",
+    "profile:fresh": "profiles/fresh.json", "profile:at-b": "profiles/at-b.json"
+  },
+  "assetRegistry": "assets/registry.json", "locales": { "default": "de", "files": { "de": "locales/de.json" } }
+}

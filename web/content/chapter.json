@@ -1,0 +1,4 @@
+{
+  "kind": "chapter", "id": "one", "scenes": ["scene:a","scene:b"], "entryScene": "scene:a",
+  "profiles": ["profile:fresh","profile:at-b"], "entryProfile": "profile:fresh", "flags": { "armed": false }
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://golddos.invalid/contracts/preview/1/request.json",
+  "type": "object", "additionalProperties": false,
+  "required": ["type","protocolVersion","sessionId","requestId","operation","payload"],
+  "properties": {
+    "type": { "const": "request" }, "protocolVersion": { "const": 1 },
+    "sessionId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+    "requestId": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$" },
+    "operation": { "enum": ["hello","status","inspect","selectContext","refresh","reset"] },
+    "payload": { "type": "object" }
+  },
+  "$defs": {
+    "revision": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" },
+    "change": {
+      "type": "object", "required": ["expectedRunningRevision","requestedRevision"],
+      "properties": {
+        "expectedRunningRevision": { "anyOf": [{ "$ref": "#/$defs/revision" },{ "type": "null" }] },
+        "requestedRevision": { "$ref": "#/$defs/revision" }
+      }
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "operation": { "enum": ["hello","inspect","status"] } } },
+      "then": { "properties": { "payload": { "maxProperties": 0 } } } },
+    { "if": { "properties": { "operation": { "enum": ["refresh","reset"] } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/change", "maxProperties": 2 } } } },
+    { "if": { "properties": { "operation": { "const": "selectContext" } } },
+      "then": { "properties": { "payload": {
+        "$ref": "#/$defs/change", "required": ["chapter","profile"], "additionalProperties": false,
+        "properties": {
+          "expectedRunningRevision": true, "requestedRevision": true,
+          "chapter": { "type": "string", "pattern": "^chapter:[a-z][a-z0-9-]*$" },
+          "profile": { "type": "string", "pattern": "^profile:[a-z][a-z0-9-]*$" },
+          "scene": { "type": "string", "pattern": "^scene:[a-z][a-z0-9-]*$" }
+        }
+      } } } }
+  ]
+}

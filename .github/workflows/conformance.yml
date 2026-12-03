@@ -1,0 +1,26 @@
+name: Engine conformance
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - run: sha256sum -c SHA256SUMS
+        working-directory: web/vendor
+      - run: node --test tests/*.test.js
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright install --with-deps chromium firefox webkit
+      - run: npm run test:browser
+      - run: PW_BROWSER=firefox npm run test:browser
+      - run: PW_BROWSER=webkit npm run test:browser

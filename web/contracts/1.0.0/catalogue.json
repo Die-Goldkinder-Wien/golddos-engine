@@ -1,0 +1,12 @@
+{
+  "schemaSet": "1.0.0",
+  "schema": "schema.json",
+  "engineApi": { "major": 1, "minor": 0 },
+  "capabilities": [
+    { "id": "core:run-event", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/runEvent" }, "outcome": "Complete after a scoped event commits, or skip if already executed." },
+    { "id": "core:set-flag", "kind": "effect", "version": 1, "parameters": { "$ref": "schema.json#/$defs/setFlag" }, "outcome": "Stage a chapter boolean in the current transaction." },
+    { "id": "core:transition", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/transition" }, "outcome": "Complete after the destination scene is active." },
+    { "id": "core:complete-chapter", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/empty" }, "outcome": "Record earned chapter completion at most once." },
+    { "id": "core:flag", "kind": "condition", "version": 1, "parameters": { "$ref": "schema.json#/$defs/setFlag" }, "outcome": "Compare the effective chapter flag with value." }
+  ]
+}

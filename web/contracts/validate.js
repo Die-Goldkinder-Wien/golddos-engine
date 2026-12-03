@@ -1,0 +1,45 @@
+import { dereference, validate } from '../vendor/cfworker-json-schema-4.1.7/index.js';
+import { EngineError, requireThat } from '../engine/diagnostics.js';
+
+const release = new URL('./1.0.0/', import.meta.url);
+let installed;
+
+/** Uses only installed schemas. Content never supplies a schema or a code module. */
+export function loadContracts() {
+  installed ??= Promise.all(['schema.json', 'catalogue.json'].map(async name => {
+    const response = await fetch(new URL(name, release), { redirect: 'error' });
+    requireThat(response.ok, 'CONTRACT.MISSING', `Missing installed ${name}.`);
+    return response.json();
+  })).then(([schema, catalogue]) => compileContracts(schema, catalogue))
+    .catch(error => { installed = undefined; throw error; });
+  return installed;
+}
+
+export function compileContracts(schema, catalogue) {
+  const lookup = dereference(schema);
+  const capabilities = new Map(catalogue.capabilities.map(item => [item.id, item]));
+  function check(kind, value, where = {}) {
+    requireThat(Object.hasOwn(schema.$defs, kind), 'SCHEMA.KIND', `Unsupported definition ${kind}.`, where);
+    const result = validate(value, { $ref: `${schema.$id}#/$defs/${kind}` }, '2020-12', lookup, false);
+    if (result.valid) return;
+    const leaf = result.errors.filter(e => e.keyword !== '$ref')
+      .sort((a, b) => b.instanceLocation.length - a.instanceLocation.length)[0];
+    throw new EngineError('SCHEMA.INVALID', leaf?.error ?? `Invalid ${kind}.`, {
+      ...where, pointer: (where.pointer ?? '') + (leaf?.instanceLocation.slice(1) ?? '')
+    });
+  }
+  function checkCall(call, kind, where) {
+    const descriptor = capabilities.get(call.type);
+    requireThat(descriptor?.kind === kind, 'CAPABILITY.UNSUPPORTED', `Unsupported ${kind}: ${call.type}.`, where);
+    check(descriptor.parameters.$ref.split('/').at(-1), call.params, { ...where, pointer: `${where.pointer}/params` });
+  }
+  function compatible(manifest, where) {
+    const { requires } = manifest, api = catalogue.engineApi;
+    requireThat(manifest.schemaSet === catalogue.schemaSet, 'COMPAT.SCHEMA', 'Unsupported schema set.', { ...where, pointer: '/schemaSet' });
+    requireThat(requires.major === api.major && requires.minMinor <= api.minor, 'COMPAT.API', 'Incompatible Engine API.', { ...where, pointer: '/requires' });
+    for (const [id, version] of Object.entries(requires.capabilities)) {
+      requireThat(capabilities.get(id)?.version === version, 'COMPAT.CAPABILITY', `Missing ${id} v${version}.`, { ...where, pointer: `/requires/capabilities/${id}` });
+    }
+  }
+  return { catalogue, check, checkCall, compatible };
+}
