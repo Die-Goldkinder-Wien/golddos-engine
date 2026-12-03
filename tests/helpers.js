@@ -6,7 +6,7 @@ import { readFixture } from '../tools/fixture-revisions.mjs';
 
 export const contracts = compileContracts(...await Promise.all(['schema','catalogue'].map(async name =>
   JSON.parse(await readFile(new URL(`../web/contracts/1.0.0/${name}.json`, import.meta.url))))));
-export const root = 'https://test.invalid/nested/content/';
+export const root = 'https://test.invalid/nested/content-test/';
 export const loadedFixture = await readFixture();
 export function fixture() { return new Map(loadedFixture); }
 export function io(files, requests = []) {

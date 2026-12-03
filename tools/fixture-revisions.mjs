@@ -1,6 +1,6 @@
 // Test/development input, never imported by the Engine. Published snapshots do not change.
 import { readdir, readFile } from 'node:fs/promises';
-const fixture = new URL('../web/content/', import.meta.url);
+const fixture = new URL('../web/content-test/', import.meta.url);
 
 export async function readFixture(dir = fixture, prefix = '', files = new Map()) {
   for (const e of await readdir(dir, { withFileTypes: true })) {

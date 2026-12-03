@@ -4,7 +4,7 @@ The Engine owns schema set `1.0.0`, Engine API `1.0`, the capability catalogue a
 
 ## What to load
 
-`openPackage(root, { mode, language, expectedRevision })` in `web/engine/content.js` opens an HTTP directory URL ending in `/`. `manifest.json` identifies the package, its version, immutable revision, exact schema set, required API major/minimum minor and exact capability versions. It supplies `entryGame`, `definitions`, `assetRegistry` and `locales`; see [the executable manifest](../web/content/manifest.json). Schema `$id`s identify local resources; they are never fetched online.
+`openPackage(root, { mode, language, expectedRevision })` in `web/engine/content.js` opens an HTTP directory URL ending in `/`. `manifest.json` identifies the package, its version, immutable revision, exact schema set, required API major/minimum minor and exact capability versions. It supplies `entryGame`, `definitions`, `assetRegistry` and `locales`; see [the executable fixture manifest](../web/content-test/manifest.json). Schema `$id`s identify local resources; they are never fetched online.
 
 Structural validation selects `schema.json#/$defs/<kind>`; typed capability parameters use the descriptor's `parameters.$ref`. A definition ID is unique within `(packageId, kind)`; links use `kind:lowercase-slug`. Instance IDs are local to the scene and do not depend on filenames or labels. Duplicate JSON map keys, unknown fields, wrong kinds, undeclared capabilities, unresolved references, disallowed paths and unsupported versions are rejected.
 

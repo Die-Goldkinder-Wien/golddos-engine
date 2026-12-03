@@ -7,7 +7,7 @@ import { readFixture, revisions } from './fixture-revisions.mjs';
 const root = new URL('../', import.meta.url);
 const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', json: 'application/json' };
 export async function serveFixture(port = 0, { adventure = false } = {}) {
-  const saved = adventure ? new Map([['station-1',await readFixture(new URL('web/content/adventure/',root))]]) : revisions(await readFixture());
+  const saved = adventure ? new Map([['station-1',await readFixture(new URL('web/content-test/adventure/',root))]]) : revisions(await readFixture());
   let origin;
   const server = createServer(async (req, res) => {
     function send(code, body, type = 'text/plain') {
@@ -18,7 +18,7 @@ export async function serveFixture(port = 0, { adventure = false } = {}) {
     let path;
     try { path = new URL(req.url, origin).pathname; }
     catch { return send(400, 'Invalid URL'); }
-    if (path === '/gold/') return send(200, '<title>Fixture host</title><a href="web/">M0</a> <a href="web/adventure.html">M1</a> <a href="dev/">Preview</a>', 'text/html');
+    if (path === '/gold/') return send(200, '<title>Fixture host</title><a href="web/conformance.html">M0</a> <a href="web/adventure.html">M1</a> <a href="dev/">Preview</a>', 'text/html');
     if (path.endsWith('/')) path += 'index.html';
     const match = /^\/gold\/((?:web|dev)\/[a-zA-Z0-9_/-]+(?:\.[a-zA-Z0-9._/-]+)?)$/.exec(path);
     if (!match || path.split('/').some(s => s === '.' || s === '..')) return send(404, 'Not found');
@@ -39,5 +39,5 @@ export async function serveFixture(port = 0, { adventure = false } = {}) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const host = await serveFixture(Number(process.argv[2] ?? 8000),{adventure:process.argv.includes('--adventure')});
-  console.log(`M0: ${host.base}web/\nM1: ${host.base}web/adventure.html\nDevelopment preview: ${host.base}dev/`);
+  console.log(`M0: ${host.base}web/conformance.html\nM1: ${host.base}web/adventure.html\nDevelopment preview: ${host.base}dev/`);
 }

@@ -2,6 +2,28 @@
 
 A statically deployable browser adventure engine with two playable reference packages.
 
+## Game content and Engine fixtures
+
+| Directory (relative to this checkout) | Owner and purpose |
+|---|---|
+| `web/content/` | Ignored by Engine Git. An independent Content Project checkout supplies the actual game's `manifest.json`, definitions and media. |
+| [`web/content-test/`](web/content-test/) | Tracked by the Engine. The M0 conformance package is at its root; the M1 Waystation package is in `adventure/`. |
+
+From the Engine repository root, clone a compatible Content Project directly into the reserved directory. For example:
+
+```sh
+git clone git@github.com:philippklinz/golddos-content-wl.git web/content/
+```
+
+The two repositories have their own `.git/` directories and can be updated independently:
+
+```sh
+git pull --ff-only                 # Engine
+git -C web/content pull --ff-only  # Content Project
+```
+
+**Studio M2 integration tests:** copy from `<engine>/web/content-test/` for M0 or `<engine>/web/content-test/adventure/` for M1. Never use a developer's `web/content/` checkout as a disposable fixture. Engine tests and demos run without a Content Project installed.
+
 ## Play
 
 Serve **`web/`** as an ordinary static site. For example, from this checkout:
@@ -10,8 +32,9 @@ Serve **`web/`** as an ordinary static site. For example, from this checkout:
 python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 ```
 
+- **[Game](http://127.0.0.1:8000/)** — `index.html` loads `./content/manifest.json`. If that package is missing, the page reports a load error; it never falls back to a demo.
+- **[M0: Conformance fixture](http://127.0.0.1:8000/conformance.html)** — operate the switch in Raum A, then follow the exit to Raum B.
 - **[M1: Waystation](http://127.0.0.1:8000/adventure.html)** — talk to the information desk. Decline or request access, finish the dialogue and try the gate. Returning to the desk offers a different choice after admission.
-- **[M0: Conformance fixture](http://127.0.0.1:8000/)** — operate the switch in Raum A, then follow the exit to Raum B.
 
 Use the artwork or keyboard-accessible HUD buttons. On a narrow viewport, drag the scene horizontally. The same directory works under a URL prefix. Deployment needs no npm, build, database, CDN or Studio.
 
@@ -19,7 +42,6 @@ Use the artwork or keyboard-accessible HUD buttons. On a narrow viewport, drag t
 
 - [`web/contracts/1.0.0/`](web/contracts/1.0.0/) — versioned JSON Schema and capability catalogue.
 - [`web/contracts/1.1.0/`](web/contracts/1.1.0/) and [Studio handoff](docs/m1-contracts.md) — dialogue, action sequences, layers and HUD configuration.
-- [`web/content/`](web/content/) — replaceable runtime package and golden R1 fixture.
 - [`docs/m0-contracts.md`](docs/m0-contracts.md) — package entry, validation, supported semantics, expected trace and requirement references.
 - [`docs/preview-v1.md`](docs/preview-v1.md) — same-origin Studio integration, messages, receipts and snapshot publication.
 - [`web/vendor/`](web/vendor/) — the pinned, licensed schema evaluator and integrity inventory.
@@ -32,7 +54,7 @@ node tools/serve-fixture.mjs
 node tools/serve-fixture.mjs 8000 --adventure
 ```
 
-Open <http://127.0.0.1:8000/gold/dev/> for standalone preview; Studio pairs with a separate tab at that URL using a session fragment. The fixture host binds loopback and provides its own approved origin. Deploy only `web/` for production.
+Open <http://127.0.0.1:8000/gold/dev/> for standalone preview; Studio pairs with a separate tab at that URL using a session fragment. The fixture host binds loopback and provides its own approved origin. For public hosting, serve the runtime and game package without the nested checkout's `.git/` or authoring files.
 
 ## Verify
 

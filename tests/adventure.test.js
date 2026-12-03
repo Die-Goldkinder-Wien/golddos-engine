@@ -9,7 +9,7 @@ import { root, io, code } from './helpers.js';
 
 const release = compileContracts(...await Promise.all(['schema','catalogue'].map(async name =>
   JSON.parse(await readFile(new URL(`../web/contracts/1.1.0/${name}.json`,import.meta.url))))));
-const station = await readFixture(new URL('../web/content/adventure/',import.meta.url));
+const station = await readFixture(new URL('../web/content-test/adventure/',import.meta.url));
 const options = files => ({...io(files),contracts:release});
 function mailbox() {
   const queue=[], wait=[];
