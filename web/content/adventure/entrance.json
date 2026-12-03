@@ -1,0 +1,7 @@
+{
+  "kind":"scene","id":"entrance","title":"scene.entrance","location":"location:hall",
+  "objects":[
+    {"id":"desk","label":"action.talk","asset":"asset:desk","x":820,"y":300,"width":100,"height":60,"action":{"type":"core:run-event","params":{"event":"event:talk"}}},
+    {"id":"gate","label":"action.cross","asset":"asset:gate","x":1060,"y":360,"width":90,"height":140,"when":{"type":"core:flag","params":{"key":"admitted","value":true}},"action":{"type":"core:run-event","params":{"event":"event:cross"}}}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "packageId":"waystation","packageVersion":"1.0.0","revision":"station-1","schemaSet":"1.1.0",
+  "requires":{"major":1,"minMinor":1,"capabilities":{"core:flag":1,"core:set-flag":1,"core:dialogue":1,"core:run-event":1,"core:feedback":1,"core:focus":1,"core:transition":1,"core:complete-chapter":1}},
+  "entryGame":"game:station","definitions":{
+    "game:station":"game.json","chapter:passage":"chapter.json","profile:arrival":"arrival.json","location:hall":"hall.json",
+    "scene:entrance":"entrance.json","scene:platform":"platform.json","speaker:guide":"guide.json","dialogue:passage":"dialogue.json",
+    "event:talk":"talk.json","event:grant":"grant.json","event:cross":"cross.json"
+  },"assetRegistry":"assets/registry.json","locales":{"default":"de","files":{"de":"de.json"}}
+}

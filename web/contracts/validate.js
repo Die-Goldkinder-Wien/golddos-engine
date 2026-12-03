@@ -1,18 +1,20 @@
 import { dereference, validate } from '../vendor/cfworker-json-schema-4.1.7/index.js';
 import { EngineError, requireThat } from '../engine/diagnostics.js';
 
-const release = new URL('./1.0.0/', import.meta.url);
-let installed;
+const installed = new Map();
+export const schemaSets = Object.freeze(['1.0.0', '1.1.0']);
 
 /** Uses only installed schemas. Content never supplies a schema or a code module. */
-export function loadContracts() {
-  installed ??= Promise.all(['schema.json', 'catalogue.json'].map(async name => {
+export function loadContracts(version = '1.0.0', where) {
+  requireThat(schemaSets.includes(version), 'COMPAT.SCHEMA', 'Unsupported schema set.', where);
+  const release = new URL(`./${version}/`, import.meta.url);
+  if (!installed.has(version)) installed.set(version, Promise.all(['schema.json', 'catalogue.json'].map(async name => {
     const response = await fetch(new URL(name, release), { redirect: 'error' });
     requireThat(response.ok, 'CONTRACT.MISSING', `Missing installed ${name}.`);
     return response.json();
   })).then(([schema, catalogue]) => compileContracts(schema, catalogue))
-    .catch(error => { installed = undefined; throw error; });
-  return installed;
+    .catch(error => { installed.delete(version); throw error; }));
+  return installed.get(version);
 }
 
 export function compileContracts(schema, catalogue) {

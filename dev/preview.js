@@ -1,5 +1,5 @@
 import { Validator } from '../web/vendor/cfworker-json-schema-4.1.7/index.js';
-import { loadContracts } from '../web/contracts/validate.js';
+import { loadContracts, schemaSets } from '../web/contracts/validate.js';
 import { createEngine } from '../web/engine/runtime.js';
 import { openPackage } from '../web/engine/content.js';
 import { createPresentation } from '../web/engine/render.js';
@@ -18,10 +18,10 @@ try {
     requireThat(new RegExp(schema.$defs.revision.pattern).test(revision), 'REVISION.INVALID', 'Invalid revision ID.');
     return new URL(`./published/${revision}/`, import.meta.url);
   };
-  const contracts = await loadContracts();
+  const contracts = await loadContracts(config.schemaSet ?? '1.0.0');
   const engine = createEngine({ mode: 'development', presentation: createPresentation(document.querySelector('#game'), feedback),
     open: async (root, options) => {
-      const pkg = await openPackage(root, { ...options, contracts });
+      const pkg = await openPackage(root, options);
       requireThat(pkg.manifest.packageId === config.packageId, 'ENTRY.PACKAGE', 'Package is outside this preview project.');
       return pkg;
     }
@@ -29,7 +29,7 @@ try {
   if (sessionId !== null) {
     requireThat(new RegExp(schema.properties.sessionId.pattern).test(sessionId), 'SESSION.INVALID', 'Expected a paired session UUID.');
     const close = attachBridge({ channel: new BroadcastChannel(channelName(sessionId)), origin: location.origin,
-      sessionId, engine, catalogue: contracts.catalogue, validate: msg => validator.validate(msg).valid, revisionRoot });
+      sessionId, engine, catalogue: contracts.catalogue, schemaSets, validate: msg => validator.validate(msg).valid, revisionRoot });
     window.addEventListener('pagehide', close, { once: true });
     document.documentElement.dataset.preview = 'ready';
   } else {

@@ -1,5 +1,6 @@
 import { camera, drawOrder, pick } from './spatial.js';
 import { EngineError, diagnostic } from './diagnostics.js';
+import { configureHud } from './hud.js';
 
 async function decode(media, pkg) {
   if (media.placeholder) return null;
@@ -22,11 +23,16 @@ export function createPresentation(mount, feedback) {
     panel.lang = pkg.language; title.textContent = pkg.text(scene.title); title.tabIndex = -1;
     canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', title.textContent);
     controls.setAttribute('aria-label', title.textContent); result.setAttribute('role', 'status');
-    panel.append(title, canvas, controls, result);
+    const dialogue = configureHud(panel,title,canvas,controls,result,pkg);
     const objects = [...scene.objects].sort(drawOrder), buttons = new Map();
+    const layers = (location.layers ?? []).map(l => ({ ...l, scenery:true }));
+    const drawList = [...layers, ...objects].sort((a,b) => (a.layer ?? 0)-(b.layer ?? 0) ||
+      Number(!!b.scenery)-Number(!!a.scenery) || drawOrder(a,b));
     const completionText = pkg.text('engine.completed', { ref: 'engine:hud', pointer: '/engine.completed' });
-    let cam, left = 0, enabled = [], activate, drag;
-    const fire = id => activate(id).catch(error => { const d = diagnostic(error); feedback.textContent = `${d.code}: ${d.message}`; });
+    let cam, left = 0, enabled = [], activate, drag, locked = false, message = '';
+    const fire = id => activate(id).then(() => {
+      if (panel.isConnected && document.activeElement === document.body && !buttons.get(id).disabled) buttons.get(id).focus({preventScroll:true});
+    }).catch(error => { const d = diagnostic(error); feedback.textContent = `${d.code}: ${d.message}`; });
     for (const o of objects) {
       const b = el('button');
       b.type = 'button'; b.textContent = pkg.text(o.label);
@@ -45,7 +51,11 @@ export function createPresentation(mount, feedback) {
       cam = camera(location, width, height, left); left = cam.left;
       ctx.setTransform(dpr*cam.scale, 0, 0, dpr*cam.scale, dpr*(cam.pad-left*cam.scale), 0);
       paint(location.background, 0, 0, location.width, location.height);
-      for (const o of objects) {
+      for (const o of drawList) {
+        if (o.scenery) {
+          paint(o.asset,o.x + left*(1-(o.parallax ?? 1)),o.y,o.width,o.height);
+          continue;
+        }
         const [u,v] = o.anchor ?? [0.5,1];
         ctx.save(); ctx.translate(o.x,o.y); ctx.rotate((o.rotation ?? 0)*Math.PI/180); ctx.scale(o.scale ?? 1,o.scale ?? 1);
         ctx.globalAlpha = enabled.includes(o.id) ? 1 : 0.45;
@@ -53,7 +63,7 @@ export function createPresentation(mount, feedback) {
       }
     }
     canvas.onpointerdown = e => {
-      if (!e.isPrimary || e.button !== 0 || !cam) return;
+      if (!e.isPrimary || e.button !== 0 || !cam || locked) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left, moved: false };
       canvas.setPointerCapture(e.pointerId);
     };
@@ -74,17 +84,48 @@ export function createPresentation(mount, feedback) {
     };
     canvas.onlostpointercapture = canvas.onpointercancel = () => { drag = null; };
     const observer = new ResizeObserver(draw);
+    function focus({target, durationMs = 180}, signal) {
+      signal.throwIfAborted(); drag = null;
+      const anchor = objects.find(o=>o.id===target);
+      canvas.scrollIntoView({block:'nearest',behavior:'instant'});
+      const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : durationMs;
+      return new Promise((resolve,reject) => {
+        const from = left, start = performance.now();
+        let frame;
+        function stop() { cancelAnimationFrame(frame); signal.removeEventListener('abort',stop); reject(signal.reason); }
+        function move(now) {
+          const box = canvas.getBoundingClientRect();
+          if (!box.height || !box.width) { signal.removeEventListener('abort',stop); reject(new EngineError('FOCUS.HIDDEN','Scene viewport is hidden.')); return; }
+          const visible = box.width*location.height/box.height;
+          const to = Math.max(0, Math.min(location.width-visible,anchor.x-visible/2));
+          const t = duration ? Math.min(1,Math.max(0,(now-start)/duration)) : 1;
+          left = from + (to-from)*t; draw();
+          if (t < 1) frame = requestAnimationFrame(move);
+          else frame = requestAnimationFrame(time => {
+            // A resize (e.g. phone rotation) between drawing and acknowledgement
+            // must not let the following action start against a stale viewport.
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width !== box.width || rect.height !== box.height) { move(time); return; }
+            signal.removeEventListener('abort',stop); resolve();
+          });
+        }
+        signal.addEventListener('abort',stop,{once:true}); frame = requestAnimationFrame(move);
+      });
+    }
     function update(state) {
-      enabled = state.enabled;
-      for (const [id,b] of buttons) b.disabled = !enabled.includes(id);
-      result.textContent = state.completed ? completionText : ''; draw();
+      enabled = state.enabled; locked = state.locked;
+      if (locked) drag = null;
+      for (const [id,b] of buttons) b.disabled = locked || !enabled.includes(id);
+      result.textContent = state.completed ? completionText : message; draw();
     }
     return {
       show(state, dispatch) {
         activate = dispatch; mount.replaceChildren(panel); feedback.textContent = '';
         update(state); observer.observe(canvas); title.focus({ preventScroll: true });
       },
-      update, dispose() { observer.disconnect(); }
+      update, dialogue, focus,
+      feedback(value) { message = value; result.textContent = value; },
+      dispose() { dialogue(null); observer.disconnect(); }
     };
   } };
 }
