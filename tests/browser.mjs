@@ -11,7 +11,32 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await host?.close(); });
 
-test('static production in a subdirectory: real pixels, pan vs click, keyboard navigation and no preview transport', async t => {
+test('production uses only the external package and reports its absence', async t => {
+  const page = await browser.newPage(); t.after(()=>page.close());
+  const gameRoot = `${host.base}web/content/`, fixtureRoot = `${host.base}web/content-test/`;
+  const fixtureRequests = [];
+  page.on('request', req => { if (req.url().startsWith(fixtureRoot)) fixtureRequests.push(req.url()); });
+  // Keep this test independent of any developer's checkout, present or absent.
+  await page.route(`${gameRoot}**`, route => route.fulfill({ status:404, body:'Not found' }));
+  const missing = page.waitForResponse(`${gameRoot}manifest.json`);
+  await page.goto(`${host.base}web/`);
+  assert.equal((await missing).status(),404);
+  await page.getByRole('alert').getByText(/LOAD\.UNAVAILABLE/).waitFor();
+  assert.equal(await page.locator('canvas').count(),0);
+
+  // Supply an installed game at its public URLs, using only tracked test resources.
+  await page.unroute(`${gameRoot}**`);
+  await page.route(`${gameRoot}**`, async route => {
+    const relative = route.request().url().slice(gameRoot.length);
+    const response = await page.request.get(`${fixtureRoot}adventure/${relative}`);
+    await route.fulfill({ response }); await response.dispose();
+  });
+  await page.reload();
+  await page.getByRole('heading',{name:'Wartehalle'}).waitFor();
+  assert.deepEqual(fixtureRequests,[], 'The production page must never request the demos');
+});
+
+test('M0 fixture in a subdirectory: real pixels, pan vs click, keyboard navigation and no preview transport', async t => {
   const context = await browser.newContext({ viewport: { width:532, height:900 } }); t.after(()=>context.close());
   const foreign = [], errors = [];
   await context.route('**/*', route => {
@@ -24,7 +49,7 @@ test('static production in a subdirectory: real pixels, pan vs click, keyboard n
     Object.defineProperty(window,'BroadcastChannel',{ get(){ window.channelAccesses++; throw Error('Production opened preview transport'); } });
   });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${host.base}web/#session=${randomUUID()}`);
+  await page.goto(`${host.base}web/conformance.html#session=${randomUUID()}`);
   await page.getByRole('heading',{name:'Raum A'}).waitFor();
   const canvas = page.locator('canvas'), box = await canvas.boundingBox();
   assert.equal(Math.round(box.width),500); assert.equal(Math.round(box.height),500);
@@ -49,7 +74,7 @@ test('static production in a subdirectory: real pixels, pan vs click, keyboard n
 test('phone viewport: touch controls reach the same destination', async t => {
   const context = await browser.newContext({viewport:{width:390,height:780},hasTouch:true});
   t.after(()=>context.close()); const page = await context.newPage();
-  await page.goto(`${host.base}web/`);
+  await page.goto(`${host.base}web/conformance.html`);
   await page.getByRole('button',{name:'Schalter betätigen'}).tap();
   await page.setViewportSize({width:780,height:390});
   await page.getByRole('button',{name:'Nach Raum B'}).tap();
@@ -108,7 +133,7 @@ test('paired Studio-style tab: select, inspect, refresh, reject, reset, reconnec
   assert.deepEqual(inspection.state.earned,{flags:{},once:[],completed:false});
   assert.equal(inspection.state.effectiveFlags.armed,true);
   assert.deepEqual(inspection.events.map(e=>e.type),['scene.active']);
-  const production=await context.newPage(); await production.goto(`${host.base}web/`);
+  const production=await context.newPage(); await production.goto(`${host.base}web/conformance.html`);
   await production.getByRole('heading',{name:'Raum A'}).waitFor();
   assert.equal(await production.getByRole('button',{name:'Nach Raum B'}).isDisabled(),true);
 });

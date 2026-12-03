@@ -8,7 +8,7 @@ Preview still uses protocol 1. A development host may set `schemaSet` in its tru
 
 ## Authoring model
 
-See the [complete neutral package](../web/content/adventure/manifest.json), particularly [`dialogue.json`](../web/content/adventure/dialogue.json), [`talk.json`](../web/content/adventure/talk.json) and [`cross.json`](../web/content/adventure/cross.json).
+See the [complete neutral package](../web/content-test/adventure/manifest.json), particularly [`dialogue.json`](../web/content-test/adventure/dialogue.json), [`talk.json`](../web/content-test/adventure/talk.json) and [`cross.json`](../web/content-test/adventure/cross.json).
 
 | Definition | Semantics |
 |---|---|
