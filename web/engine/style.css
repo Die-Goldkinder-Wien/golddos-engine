@@ -1,0 +1,7 @@
+:root { color-scheme: dark; font: 1rem/1.5 system-ui, sans-serif; background: #101923; color: #eef4fa; }
+body { max-width: 64rem; margin: auto; padding: 1rem; }
+h1 { margin: 0 0 .4rem; }
+canvas { width: 100%; height: min(60vh, 500px); display: block; background: #101923; touch-action: none; }
+nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+button { font: inherit; min-height: 44px; padding: .5rem 1rem; }
+button:focus-visible { outline: 3px solid #ffc766; outline-offset: 2px; }

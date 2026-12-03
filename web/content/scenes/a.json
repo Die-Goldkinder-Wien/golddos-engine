@@ -1,0 +1,10 @@
+{
+  "kind": "scene", "id": "a", "title": "scene.a", "location": "location:shared",
+  "objects": [
+    { "id": "switch", "label": "switch.label", "asset": "asset:switch", "x": 600, "y": 300, "width": 100, "height": 60,
+      "action": { "type": "core:run-event", "params": { "event": "event:arm" } } },
+    { "id": "exit", "label": "exit.label", "asset": "asset:exit", "x": 830, "y": 360, "width": 90, "height": 140,
+      "when": { "type": "core:flag", "params": { "key": "armed", "value": true } },
+      "action": { "type": "core:transition", "params": { "scene": "scene:b" } } }
+  ]
+}

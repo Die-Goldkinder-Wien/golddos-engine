@@ -1,0 +1,9 @@
+{
+  "kind": "scene", "id": "b", "title": "scene.b", "location": "location:shared",
+  "objects": [
+    { "id": "return", "label": "return.label", "asset": "asset:exit", "x": 170, "y": 360, "width": 90, "height": 140,
+      "action": { "type": "core:transition", "params": { "scene": "scene:a" } } },
+    { "id": "finish", "label": "finish.label", "asset": "asset:switch", "x": 440, "y": 300, "width": 100, "height": 60,
+      "action": { "type": "core:complete-chapter", "params": {} } }
+  ]
+}
