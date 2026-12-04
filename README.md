@@ -1,13 +1,13 @@
 # GoldDOS Engine
 
-A statically deployable browser adventure engine with three playable reference packages.
+A statically deployable browser adventure engine with four playable reference packages.
 
 ## Game content and Engine fixtures
 
 | Directory (relative to this checkout) | Owner and purpose |
 |---|---|
 | `web/content/` | Ignored by Engine Git. An independent Content Project checkout supplies the actual game's `manifest.json`, definitions and media. |
-| [`web/content-test/`](web/content-test/) | Tracked by the Engine. M0 conformance is at the root, M1 Waystation in `adventure/`, and the rendering/inspection reference in `workshop/`. |
+| [`web/content-test/`](web/content-test/) | Tracked by the Engine. M0 conformance is at the root, Waystation in `adventure/`, Signalwerkstatt in `workshop/`, and the two-chapter Probeauftrag in `probeauftrag/`. |
 
 From the Engine repository root, clone a compatible Content Project directly into the reserved directory. For example:
 
@@ -36,8 +36,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 - **[M0: Conformance fixture](http://127.0.0.1:8000/conformance.html)** — operate the switch in Raum A, then follow the exit to Raum B.
 - **[M1: Waystation](http://127.0.0.1:8000/adventure.html)** — talk to the information desk. Decline or request access, finish the dialogue and try the gate. Returning to the desk offers a different choice after admission.
 - **[Signalwerkstatt](http://127.0.0.1:8000/rendering.html)** — speak to Mira, watch the lamp signal, inspect the prism and enter its mark at the console. Without WebGL, the front/back images reveal exactly the same clue.
+- **[Probeauftrag: Die letzte Rohrpost](http://127.0.0.1:8000/probeauftrag.html)** — collect a capsule in the night archive and send it to the observatory. Try switching chapters, finding the optional postmark, or replaying after delivery. [Chapter II](http://127.0.0.1:8000/probeauftrag.html?chapter=chapter:delivery) also works as an independent entry.
 
-Choose **Spiel starten** or **Kapitel wählen** on the title screen. Scenes fill the available browser window. Drag to pan on a narrow screen, or use the keyboard-accessible action buttons. Open **Spielmenü** (also available inside a dialogue) or press **P** to pause. **Fortsetzen** returns to the exact scene, dialogue line and choices. Restarting or selecting another chapter starts a fresh chapter after confirmation. The menu also offers native fullscreen when supported.
+Choose **Spiel starten** or **Kapitel wählen** on the title screen. Scenes fill the available browser window. Drag to pan on a narrow screen, or use the keyboard-accessible action buttons. Open **Spielmenü** (also available inside a dialogue) or press **P** to pause. **Fortsetzen** returns to the exact scene, dialogue line and choices. In Probeauftrag, switching chapters keeps the current checkpoint for this session; restart and replay request confirmation. The menu also offers native fullscreen when supported.
 
 The same directory works under a URL prefix. Deployment needs no npm, build, database, CDN or Studio.
 
@@ -47,6 +48,7 @@ The same directory works under a URL prefix. Deployment needs no npm, build, dat
 - [`web/contracts/1.1.0/`](web/contracts/1.1.0/) and [Studio handoff](docs/m1-contracts.md) — dialogue, action sequences, layers and HUD configuration.
 - [`web/contracts/1.2.0/`](web/contracts/1.2.0/) and [menu / viewport handoff](docs/game-menu.md) — responsive HUD configuration, titles, chapter navigation and scene suspension.
 - [`web/contracts/1.3.0/`](web/contracts/1.3.0/) and [rendering handoff](docs/rendering.md) — sprite states, sound/effect cues, parallel presentation, local GLB models and interactive views.
+- [`web/contracts/1.4.0/`](web/contracts/1.4.0/) and [chapter handoff](docs/chapters.md) — objectives, rewards, entry profiles, re-entry and replay.
 - [`docs/m0-contracts.md`](docs/m0-contracts.md) — package entry, validation, supported semantics, expected trace and requirement references.
 - [`docs/preview-v1.md`](docs/preview-v1.md) — same-origin Studio integration, messages, receipts and snapshot publication.
 - [`web/vendor/`](web/vendor/) — pinned, licensed runtime libraries and integrity inventory.
@@ -59,6 +61,8 @@ node tools/serve-fixture.mjs
 node tools/serve-fixture.mjs 8000 --adventure
 # Or preview the rendering reference:
 node tools/serve-fixture.mjs 8000 --workshop
+# Or preview the chapter reference:
+node tools/serve-fixture.mjs 8000 --probeauftrag
 ```
 
 Open <http://127.0.0.1:8000/gold/dev/> for standalone preview; Studio pairs with a separate tab at that URL using a session fragment. The fixture host binds loopback and provides its own approved origin. For public hosting, serve the runtime and game package without the nested checkout's `.git/` or authoring files.

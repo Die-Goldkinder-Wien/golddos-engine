@@ -1,0 +1,8 @@
+{
+  "kind":"dialogue","id":"order","entry":"window",
+  "nodes":{"window":{"speaker":"speaker:jona","text":"line.window","choices":[
+    {"id":"take","label":"choice.take","when":{"type":"core:objective","params":{"objective":"slip","value":false}},"steps":[{"type":"core:achieve","params":{"objective":"slip"}}],"next":"address"},
+    {"id":"remind","label":"choice.remind","when":{"type":"core:objective","params":{"objective":"slip","value":true}},"next":"address"},
+    {"id":"leave","label":"choice.leave"}
+  ]},"address":{"speaker":"speaker:jona","text":"line.address"}}
+}

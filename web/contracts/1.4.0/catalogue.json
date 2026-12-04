@@ -1,0 +1,28 @@
+{
+  "schemaSet": "1.4.0",
+  "schema": "schema.json",
+  "engineApi": { "major": 1, "minor": 4 },
+  "capabilities": [
+    { "id": "core:run-event", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/runEvent" }, "outcome": "Complete after a scoped event commits, or skip if already executed." },
+    { "id": "core:set-flag", "kind": "effect", "version": 1, "parameters": { "$ref": "schema.json#/$defs/setFlag" }, "outcome": "Stage a chapter boolean in the current transaction." },
+    { "id": "core:transition", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/transition" }, "outcome": "Complete after the destination scene is active." },
+    { "id": "core:complete-chapter", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/empty" }, "outcome": "Record earned chapter completion at most once." },
+    { "id": "core:flag", "kind": "condition", "version": 1, "parameters": { "$ref": "schema.json#/$defs/setFlag" }, "outcome": "Compare the effective chapter flag with value." },
+    { "id": "core:dialogue", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/startDialogue" }, "outcome": "Wait for explicit player progression, completion or cancellation." },
+    { "id": "core:focus", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/focus" }, "outcome": "Wait until the target is in the scene viewport." },
+    { "id": "core:feedback", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/feedback" }, "outcome": "Present a localised message in the HUD." },
+    { "id": "core:animate", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/animate" }, "outcome": "Play a finite sprite state to its last frame, or select a looping base state." },
+    { "id": "core:effect", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/effect" }, "outcome": "Wait for a particle burst or fade pulse to complete." },
+    { "id": "core:sound", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/sound" }, "outcome": "Play a local sound cue. Wait for its end or a reported playback limitation." },
+    { "id": "core:open-view", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/openView" }, "outcome": "Suspend the scene for an interactive view; run the selected declarative outcome or cancel." },
+    { "id": "core:together", "kind": "action", "version": 1, "parameters": { "$ref": "schema.json#/$defs/together" }, "outcome": "Start independent presentation cues together. Continue only after all cues complete." },
+    { "id":"core:achieve","kind":"action","version":1,"parameters":{"$ref":"schema.json#/$defs/achieve"},"outcome":"Earn a declared chapter objective once in this playthrough." },
+    { "id":"core:objective","kind":"condition","version":1,"parameters":{"$ref":"schema.json#/$defs/objective"},"outcome":"Compare effective objective status, including supplied prerequisites." },
+    { "id":"core:local","kind":"condition","version":1,"parameters":{"$ref":"schema.json#/$defs/setFlag"},"outcome":"Read a boolean owned by the active scene." },
+    { "id":"core:set-local","kind":"effect","version":1,"parameters":{"$ref":"schema.json#/$defs/setFlag"},"outcome":"Stage a declared scene-local boolean." },
+    { "id":"core:all","kind":"condition","version":1,"parameters":{"$ref":"schema.json#/$defs/conditions"},"outcome":"Require every child condition." },
+    { "id":"core:any","kind":"condition","version":1,"parameters":{"$ref":"schema.json#/$defs/conditions"},"outcome":"Require at least one child condition." },
+    { "id":"core:not","kind":"condition","version":1,"parameters":{"$ref":"schema.json#/$defs/notCondition"},"outcome":"Invert the child condition." },
+    { "id":"core:delay","kind":"action","version":1,"parameters":{"$ref":"schema.json#/$defs/delay"},"outcome":"Wait the declared narrative time; suspension stops the clock." }
+  ]
+}

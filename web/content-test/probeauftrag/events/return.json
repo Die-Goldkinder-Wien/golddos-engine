@@ -1,0 +1,4 @@
+{"kind":"event","id":"return","once":false,"steps":[
+  {"type":"core:feedback","params":{"text":"note.return"}},
+  {"type":"core:feedback","params":{"text":"note.handover"},"when":{"type":"core:objective","params":{"objective":"capsule","value":true}}}
+]}

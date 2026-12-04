@@ -27,8 +27,14 @@ export async function sceneModels(media, invalidate) {
       manager.setURLModifier(url=>{if(url.startsWith('blob:'))return url;throw Error('Only embedded GLB resources are supported.');});
       const loader=new GLTFLoader(manager);
       for(const entry of entries) {
-        try {
-          if(!entry.blob)throw Error('Unavailable model.');
+         try {
+          if(entry.placeholder){
+            // Studio can inspect and rotate a visibly provisional mesh before a GLB exists.
+            models.set(entry.id,new three.Mesh(new three.IcosahedronGeometry(.8,0),
+              new three.MeshStandardMaterial({color:0xd37add,flatShading:true})));
+            continue;
+          }
+           if(!entry.blob)throw Error('Unavailable model.');
           const {scene}=await loader.parseAsync(await entry.blob.arrayBuffer(),'');
           const sphere=new three.Box3().setFromObject(scene).getBoundingSphere(new three.Sphere());
           if(!(sphere.radius>0 && Number.isFinite(sphere.radius)))throw Error('Empty model bounds.');

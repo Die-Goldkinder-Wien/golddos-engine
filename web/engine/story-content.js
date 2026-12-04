@@ -5,12 +5,15 @@ function* topCalls(doc) {
   function* steps(list, path) {
     for (const [i, step] of (list ?? []).entries()) {
       if (step.when) yield [step.when, 'condition', `${path}/${i}/when`];
-      yield [step, step.type === 'core:set-flag' ? 'effect' : 'action', `${path}/${i}`];
+      yield [step, ['core:set-flag','core:set-local'].includes(step.type) ? 'effect' : 'action', `${path}/${i}`];
     }
   }
-  if (doc.kind === 'scene') {
+  if (doc.kind === 'chapter') {
+    if(doc.completion?.when) yield [doc.completion.when,'condition','/completion/when'];
+  } else if (doc.kind === 'scene') {
     for (const [i, obj] of doc.objects.entries()) {
       if (obj.when) yield [obj.when, 'condition', `/objects/${i}/when`];
+      if (obj.visibleWhen) yield [obj.visibleWhen, 'condition', `/objects/${i}/visibleWhen`];
       yield [obj.action, 'action', `/objects/${i}/action`];
     }
   } else if (doc.kind === 'event') {
@@ -36,10 +39,19 @@ function* topCalls(doc) {
   }
 }
 
+function* children(call,path,depth=0) {
+  requireThat(depth<16,'CONDITION.DEPTH','Condition nesting exceeds 16 levels.',{pointer:path});
+  const {type,params}=call;
+  const nested=type==='core:not'?[[params.condition,`${path}/params/condition`]]:
+    ['core:all','core:any'].includes(type)?params.conditions.map((c,i)=>[c,`${path}/params/conditions/${i}`]):[];
+  for(const [child,p] of nested){yield [child,'condition',p];yield* children(child,p,depth+1);}
+}
+
 export function* calls(doc) {
   for(const entry of topCalls(doc)){
     yield entry;
-    const [call,,path]=entry;
+    const [call,role,path]=entry;
+    if(role==='condition')yield* children(call,path);
     if(call.type==='core:together'){
       for(const [i,cue] of call.params.actions.entries())yield [cue,'action',`${path}/params/actions/${i}`];
     }

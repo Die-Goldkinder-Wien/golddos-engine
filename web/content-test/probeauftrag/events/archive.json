@@ -1,0 +1,1 @@
+{"kind":"event","id":"archive","once":true,"scope":"scene","steps":[{"type":"core:feedback","params":{"text":"note.archive"}}]}

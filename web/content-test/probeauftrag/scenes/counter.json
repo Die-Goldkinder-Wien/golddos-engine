@@ -1,0 +1,12 @@
+{
+  "kind":"scene","id":"counter","location":"location:hall","title":"scene.counter",
+  "entries":{"street":{"cameraLeft":0},"from-archive":{"cameraLeft":250,"positions":{"clerk":[415,283]}}},"defaultEntry":"street",
+  "onEnter":{"first":"event:welcome","reentry":"event:return"},"onObjective":{"slip":"event:slip"},
+  "objects":[
+    {"id":"clerk","x":255,"y":283,"width":95,"height":145,"asset":"asset:clerk","label":"action.clerk","action":{"type":"core:dialogue","params":{"dialogue":"dialogue:order"}}},
+    {"id":"handover","x":545,"y":308,"width":82,"height":52,"asset":"asset:book","label":"action.handover",
+      "visibleWhen":{"type":"core:objective","params":{"objective":"capsule","value":true}},
+      "action":{"type":"core:complete-chapter","params":{}}},
+    {"id":"archive","x":797,"y":326,"width":102,"height":160,"asset":"asset:door","label":"action.archive","action":{"type":"core:transition","params":{"scene":"scene:archive"}}}
+  ]
+}

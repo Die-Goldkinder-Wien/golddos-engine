@@ -27,7 +27,7 @@ export function createPresentation(mount, feedback) {
       screen.append(card);mount.replaceChildren(screen);feedback.textContent='';
       home?.dispose();home=populateMenu(card,pkg,label,{select});
     },
-    async prepare(pkg, { scene, location, media, library }) {
+    async prepare(pkg, { scene, location, media, library, cameraLeft=0 }) {
     const images = new Map(await Promise.all([...media].filter(([,m])=>!m.category||m.category==='image')
       .map(async ([id, item]) => [id, await decode(item, pkg)])));
     for(const doc of library.values())if(doc.kind==='animation')doc.frames.forEach((frame,i)=>{
@@ -56,13 +56,16 @@ export function createPresentation(mount, feedback) {
     const drawList = [...layers, ...objects].sort((a,b) => (a.layer ?? 0)-(b.layer ?? 0) ||
       Number(!!b.scenery)-Number(!!a.scenery) || drawOrder(a,b));
     const completionText = pkg.text('engine.completed', { ref: 'engine:hud', pointer: '/engine.completed' });
-    let cam, left = 0, enabled = [], activate, drag, locked = false, paused=false, pauseFocus, message = '';
+    let cam, left=cameraLeft, enabled=[], visible=new Set(), activate, drag, locked=false, paused=false, pauseFocus;
+    let message='', loading=false, legacyComplete=false;
+    function showMessage(){result.textContent=loading?label('loading'):legacyComplete?completionText:message;}
+    function report(d){feedback.textContent=`${d.code}: ${d.message}`;}
     const preference=matchMedia('(prefers-reduced-motion: reduce)');
     let simplified=false;
     const motion=sceneMotion({scene,location,library},draw,{reduced:()=>preference.matches,onSimplified(){
       simplified=true;if(!indicator.isConnected)panel.append(indicator);updateMode();
     }});
-    const sound=sceneSound(media,()=>{message=label('soundUnavailable');result.textContent=message;});
+    const sound=sceneSound(media,()=>{message=label('soundUnavailable');showMessage();});
     const indicator=el('p');indicator.className='graphics-status';indicator.setAttribute('aria-live','polite');
     let models,inspection;
     function updateMode(){
@@ -75,9 +78,12 @@ export function createPresentation(mount, feedback) {
     models=await sceneModels(media,updateMode);
     if(models)panel.append(indicator);
     inspection=inspectionPanel(panel,images,models,label,hud.openMenu);
-    const fire = id => activate(id).then(() => {
-      if (panel.isConnected && document.activeElement === document.body && !buttons.get(id).disabled) buttons.get(id).focus({preventScroll:true});
-    }).catch(error => { const d = diagnostic(error); feedback.textContent = `${d.code}: ${d.message}`; });
+    const fire = id => {
+      feedback.textContent='';
+      return activate(id).then(() => {
+        if(panel.isConnected && document.activeElement===document.body && !buttons.get(id).disabled)buttons.get(id).focus({preventScroll:true});
+      }).catch(error=>report(diagnostic(error)));
+    };
     for (const o of objects) {
       const b = el('button');
       b.type = 'button'; b.textContent = pkg.text(o.label);
@@ -109,6 +115,7 @@ export function createPresentation(mount, feedback) {
           paint(o.asset,o.x + left*(1-(o.parallax ?? 1)),o.y,o.width,o.height,motion.frame(o));
           continue;
         }
+        if(!visible.has(o.id))continue;
         const [u,v] = o.anchor ?? [0.5,1];
         ctx.save(); ctx.translate(o.x,o.y); ctx.rotate((o.rotation ?? 0)*Math.PI/180); ctx.scale(o.scale ?? 1,o.scale ?? 1);
         ctx.globalAlpha = enabled.includes(o.id) ? 1 : 0.45;
@@ -173,24 +180,26 @@ export function createPresentation(mount, feedback) {
       });
     }
     function update(state) {
-      enabled = state.enabled; locked = state.locked;
+      enabled = state.enabled; visible=new Set(state.visible); locked = state.locked;
       if(paused!==state.paused){paused=state.paused;pauseFocus?.();motion.pause(paused);sound.pause(paused);}
       if (locked) drag = null;
       hud.update(state);
-      for (const [id,b] of buttons) b.disabled = locked || !enabled.includes(id);
-      result.textContent = state.completed ? completionText : message; draw();
+      for (const [id,b] of buttons){b.hidden=!visible.has(id);b.disabled=locked || !enabled.includes(id);}
+      legacyComplete=state.completed && !state.progression;showMessage();draw();
     }
     return {
       show(state, dispatch,commands) {
         home?.dispose();home=undefined;activate = dispatch; mount.replaceChildren(panel); feedback.textContent = '';
-        hud.connect(commands,()=>objects.map(o=>({ label:pkg.text(o.label),enabled:!locked && enabled.includes(o.id),invoke:()=>fire(o.id) })));
+        hud.connect(commands,()=>objects.filter(o=>visible.has(o.id)).map(o=>({ label:pkg.text(o.label),enabled:!locked && enabled.includes(o.id),invoke:()=>fire(o.id) })));
         updateMode();update(state); observer.observe(canvas);motion.show();
         preference.addEventListener('change',motion.preferences);
         (title.hidden?panel.querySelector('header button'):title).focus({ preventScroll: true });
       },
       update, dialogue(line,...args){motion.speaking(line?.speakerRef);hud.dialogue(line,...args);}, focus,
       inspection:inspection.show, animate:motion.animate,effect:motion.effect,sound:sound.play,rendering:()=>simplified?`${models?.status()??'2d'}:simplified`:models?.status()??'2d',
-      feedback(value) { message = value; result.textContent = value; },
+      cameraLeft:()=>left, report,
+      loading(value){loading=value;canvas.setAttribute('aria-busy',String(value));showMessage();},
+      feedback(value) {message=value;showMessage();},
       dispose() {
         preference.removeEventListener('change',motion.preferences);observer.disconnect();motion.dispose();sound.dispose();
         inspection.dispose();models?.dispose();hud.dispose();

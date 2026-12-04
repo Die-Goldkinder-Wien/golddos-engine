@@ -40,6 +40,10 @@ button:disabled { opacity: .55; } button:not(:disabled) { cursor: pointer; }
 }
 .home-card, .menu-panel { inline-size: min(26rem, 96vw); }
 .menu-items { display: grid; gap: .5rem; margin-block-start: .8rem; }
+.chapter-finish { order:8; display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .8rem;
+  border-block-start:2px solid var(--hud-accent,#ffc766); padding:.3rem .55rem; max-height:30vh; overflow:auto; }
+.goal-list { margin:.25rem 0; padding-inline-start:1.3rem; }
+.goal-list li + li { margin-block-start:.4rem; }
 .home-card [role=alert]:empty, .menu-panel [role=alert]:empty { display: none; }
 .game-hud dialog { position: fixed; margin: auto; }
 dialog::backdrop { background: rgb(0 0 0 / .55); }

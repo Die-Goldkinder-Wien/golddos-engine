@@ -1,0 +1,12 @@
+{
+  "asset:hall":{"category":"image","variants":[{"path":"art/hall.svg"}]},
+  "asset:store":{"category":"image","variants":[{"path":"art/store.svg"}]},
+  "asset:clerk":{"category":"image","variants":[{"path":"art/clerk.svg"}]},
+  "asset:book":{"category":"image","variants":[{"path":"art/book.svg"}]},
+  "asset:door":{"category":"image","variants":[{"path":"art/door.svg"}]},
+  "asset:drawer":{"category":"image","variants":[{"path":"art/drawer.svg"}]},
+  "asset:lamp":{"category":"image","variants":[{"path":"art/lamp.svg"}]},
+  "asset:capsule":{"category":"image","production":{"description":"Blue dispatch capsule with brass ends; distinguish it from the dark shelf.","status":"final"},"variants":[{"path":"art/capsule.svg"}]},
+  "asset:stamp":{"category":"image","variants":[{"path":"art/stamp.svg"}]},
+  "asset:tube":{"category":"image","variants":[{"path":"art/tube.svg"}]}
+}

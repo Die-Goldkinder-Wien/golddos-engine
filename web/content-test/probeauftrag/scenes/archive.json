@@ -1,0 +1,19 @@
+{
+  "kind":"scene","id":"archive","location":"location:store","title":"scene.archive",
+  "entries":{"aisle":{"cameraLeft":155}},"defaultEntry":"aisle","restoreCamera":true,
+  "locals":{"drawer-open":{"initial":false,"restore":"retain"},"lamp-on":{"initial":false,"restore":"reset"}},
+  "onEnter":{"first":"event:archive","reentry":"event:at-shelf","resume":"event:at-shelf"},"onObjective":{"capsule":"event:capsule"},
+  "objects":[
+    {"id":"counter","x":80,"y":328,"width":90,"height":150,"asset":"asset:door","label":"action.counter","action":{"type":"core:transition","params":{"scene":"scene:counter","entry":"from-archive"}}},
+    {"id":"lamp","x":312,"y":246,"width":66,"height":90,"asset":"asset:lamp","label":"action.lamp","when":{"type":"core:local","params":{"key":"lamp-on","value":false}},"action":{"type":"core:run-event","params":{"event":"event:light"}}},
+    {"id":"drawer","x":506,"y":290,"width":122,"height":80,"asset":"asset:drawer","label":"action.drawer",
+      "visibleWhen":{"type":"core:local","params":{"key":"drawer-open","value":false}},"when":{"type":"core:objective","params":{"objective":"slip","value":true}},
+      "action":{"type":"core:run-event","params":{"event":"event:drawer"}}},
+    {"id":"capsule","x":506,"y":281,"width":87,"height":39,"asset":"asset:capsule","label":"action.capsule",
+      "visibleWhen":{"type":"core:all","params":{"conditions":[{"type":"core:local","params":{"key":"drawer-open","value":true}},{"type":"core:objective","params":{"objective":"capsule","value":false}}]}},
+      "action":{"type":"core:achieve","params":{"objective":"capsule"}}},
+    {"id":"stamp","x":342,"y":304,"width":47,"height":40,"asset":"asset:stamp","label":"action.stamp",
+      "visibleWhen":{"type":"core:all","params":{"conditions":[{"type":"core:local","params":{"key":"lamp-on","value":true}},{"type":"core:not","params":{"condition":{"type":"core:objective","params":{"objective":"stamp","value":true}}}}]}},
+      "action":{"type":"core:achieve","params":{"objective":"stamp"}}}
+  ]
+}

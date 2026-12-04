@@ -1,37 +1,82 @@
 import { requireThat } from './diagnostics.js';
+import { matches } from './conditions.js';
 
 /** One chapter in one play context. Profile values are never written to earned records. */
 export function createState(chapter, profile) {
   const defaults = { ...chapter.flags }, supplied = { ...profile.flags };
-  let earned = { flags: {}, once: [], completed: false }, sequence = 0;
+  const goals=chapter.objectives??{}, provided=profile.suppliedObjectives??[];
+  let earned = { flags: {}, once: [], completed: false }, sequence = 0, scene, epoch=0;
+  let achieved=[], locals=new Map();
   const effective = () => ({ ...defaults, ...supplied, ...earned.flags });
+  function allows(condition,data,done,values,includeProfile=true) {
+    return matches(condition,{
+      flag:key=>Object.hasOwn(data.flags,key)?data.flags[key]:includeProfile && Object.hasOwn(supplied,key)?supplied[key]:defaults[key],
+      local:key=>values&&Object.hasOwn(values,key)?values[key]:undefined,
+      objective:id=>done.includes(id)||(includeProfile&&provided.includes(id))
+    });
+  }
+  function eligible(data,done) {
+    return Object.entries(goals).every(([id,g])=>g.optional||done.includes(id)) &&
+      allows(chapter.completion?.when,data,done,null,false);
+  }
+  function enterScene(def,restore=false) {
+    scene=def;epoch++;
+    const previous=locals.get(def.id)??{};
+    const values=Object.fromEntries(Object.entries(def.locals??{}).map(([id,f])=>[id,
+      (restore||f.restore==='retain') && Object.hasOwn(previous,id)?previous[id]:f.initial]));
+    if(Object.keys(values).length)locals.set(def.id,values);
+  }
   function begin() {
-    const base = sequence, draft = structuredClone(earned);
-    let dirty = false, closed = false;
+    const base=sequence, context=epoch, draft=structuredClone(earned), done=[...achieved], added=[];
+    const values={...locals.get(scene?.id)};
+    let dirty=false, progress=false, closed=false, completedNow=false;
     return {
-      allows(when) { return !when || ({ ...defaults, ...supplied, ...draft.flags })[when.params.key] === when.params.value; },
+      allows(when) { return allows(when,draft,done,values); },
       hasRun(ref) { return draft.once.includes(ref); },
       mark(ref) { if (!draft.once.includes(ref)) { draft.once.push(ref); dirty = true; } },
       set({key, value}) {
         requireThat(Object.hasOwn(defaults,key) && typeof value === 'boolean', 'STATE.OPERATION', 'Invalid chapter flag operation.');
+        if(draft.flags[key]!==value)progress=true;
         draft.flags[key] = value; dirty = true;
+      },
+      local({key,value}){
+        requireThat(Object.hasOwn(values,key)&&typeof value==='boolean','SCENE.LOCAL','Invalid scene-local operation.');
+        dirty ||= values[key]!==value;values[key]=value;
+      },
+      achieve(id){
+        requireThat(Object.hasOwn(goals,id),'OBJECTIVE.UNKNOWN','Unknown chapter objective.');
+        if(done.includes(id))return false;
+        done.push(id);added.push(id);progress=true;dirty=true;return true;
       },
       complete() {
         if (draft.completed) return false;
+        requireThat(eligible(draft,done),'CHAPTER.INCOMPLETE','The chapter completion requirements are not met.');
         draft.completed = true; dirty = true; return true;
       },
       commit() {
-        requireThat(!closed && base === sequence, 'STATE.CONFLICT', 'Transaction is no longer current.');
+        requireThat(!closed && base === sequence && context===epoch, 'STATE.CONFLICT', 'Transaction is no longer current.');
         closed = true;
-        if (dirty) { earned = structuredClone(draft); sequence++; }
+        if(progress && chapter.completion?.mode==='automatic' && eligible(draft,done))draft.completed=true;
+        completedNow=draft.completed&&!earned.completed;
+        if(completedNow)requireThat(eligible(draft,done),'CHAPTER.INCOMPLETE','Completion conditions changed before commit.');
+        if (dirty) {
+          achieved=[...done];earned = structuredClone(draft);
+          if(scene?.locals)locals.set(scene.id,{...values});
+          sequence++;
+        }
         return dirty;
-      }
+      },
+      outcomes(){return {objectives:[...added],completed:completedNow};}
     };
   }
   return {
-    begin,
-    allows(when) { return !when || effective()[when.params.key] === when.params.value; },
+    begin,enterScene,
+    allows(when) { return allows(when,earned,achieved,locals.get(scene?.id)); },
     hasRun(ref) { return earned.once.includes(ref); },
+    objectives(){return Object.entries(goals).map(([id,g])=>({id,label:g.label,optional:!!g.optional,
+      earned:achieved.includes(id),supplied:provided.includes(id)}));},
+    get completed(){return earned.completed;},
+    get sequence(){return sequence;},
     applyEvent(ref, event) {
       if (event.once && earned.once.includes(ref)) return false;
       const tx = begin();
@@ -44,12 +89,12 @@ export function createState(chapter, profile) {
       return true;
     },
     complete() {
-      if (earned.completed) return false;
-      earned = { ...earned, completed: true }; sequence++;
-      return true;
+      const tx=begin();return tx.complete() && tx.commit();
     },
     inspect() {
-      return structuredClone({ sequence, effectiveFlags: effective(), supplied, earned });
+      return structuredClone({ sequence, effectiveFlags: effective(), supplied, earned,
+        ...(chapter.objectives&&{objectives:{earned:achieved,supplied:provided}}),
+        ...(scene?.locals&&{locals:locals.get(scene.id)}) });
     }
   };
 }

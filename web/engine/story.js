@@ -1,16 +1,26 @@
 import { requireThat } from './diagnostics.js';
 
 /** One scene-owned invocation. Event transactions span nested steps and user/presentation waits. */
-export async function playAction(first, { state, library, text, record, changed, signal, ask, focus, feedback, stageScene, chapter, wait, present, openView }) {
+export async function playAction(first, { state, library, text, record, changed, signal, ask, focus, feedback, stageScene, chapter, scene, wait, delay, present, openView }) {
   let destination;
+  const reactions=[];
   const check = () => signal.throwIfAborted();
   async function checkpoint(scope=signal) {
     for (let held; (held = wait(scope));) await held;
     scope.throwIfAborted();
   }
-  function commit(tx, ref) {
+  function commit(tx, ref, announce=true) {
     check();
-    if (tx.commit()) { record('state.committed', ref); changed(); }
+    if (tx.commit()) {
+      if(announce)record('state.committed',ref);
+      const {objectives,completed}=tx.outcomes();
+      for(const id of objectives){
+        record('objective.completed',`${chapter}/${id}`);
+        if(scene.onObjective?.[id])reactions.push(scene.onObjective[id]);
+      }
+      if(completed)record('chapter.completed',chapter);
+      changed();
+    }
   }
   async function steps(list, frame) {
     for (const step of list ?? []) {
@@ -21,11 +31,12 @@ export async function playAction(first, { state, library, text, record, changed,
   }
   async function event(ref, parent) {
     const doc = library.get(ref), frame = parent ?? { tx:state.begin(), done:[] };
-    if (doc.once && frame.tx.hasRun(ref)) return 'skipped';
+    const key=doc.scope==='scene'?`scene:${scene.id}/${ref}`:ref;
+    if (doc.once && frame.tx.hasRun(key)) return 'skipped';
     record('event.started', ref);
     try {
       await steps(doc.effects ?? doc.steps, frame); await checkpoint();
-      if (doc.once) frame.tx.mark(ref);
+      if (doc.once) frame.tx.mark(key);
       frame.done.push(['event.completed', ref]);
       if (!parent) {
         commit(frame.tx, ref);
@@ -98,19 +109,28 @@ export async function playAction(first, { state, library, text, record, changed,
       case 'core:together': return together(p.actions);
       case 'core:animate': case 'core:effect': case 'core:sound': case 'core:focus': return cue(type,p,signal);
       case 'core:feedback': feedback(text(p.text)); break;
-      case 'core:transition': destination = await stageScene(p.scene); check(); break;
-      case 'core:set-flag': {
-        const tx = frame?.tx ?? state.begin(); tx.set(p); if (!frame) commit(tx,p.key); break;
+      case 'core:delay': await delay(p.ms,signal);await checkpoint();break;
+      case 'core:transition': destination = await stageScene(p.scene,p.entry); check(); break;
+      case 'core:achieve': {
+        const tx=frame?.tx??state.begin();if(!tx.achieve(p.objective))return 'skipped';
+        if(!frame)commit(tx,`${chapter}/${p.objective}`);break;
+      }
+      case 'core:set-local': case 'core:set-flag': {
+        const tx = frame?.tx ?? state.begin(); if(type==='core:set-local')tx.local(p);else tx.set(p);
+        if (!frame) commit(tx,p.key); break;
       }
       case 'core:complete-chapter': {
-        if (frame) { if (frame.tx.complete()) frame.done.push(['chapter.completed',chapter]); }
-        else if (state.complete()) { record('chapter.completed',chapter); changed(); }
-        else return 'skipped';
+        const tx=frame?.tx??state.begin();if(!tx.complete())return 'skipped';
+        if(!frame)commit(tx,chapter,false);
         break;
       }
       default: requireThat(false,'CAPABILITY.UNSUPPORTED',`Unsupported action ${type}.`);
     }
   }
-  try { const outcome = await action(first) ?? 'completed'; await checkpoint(); return { destination, outcome }; }
+  try {
+    const outcome = await action(first) ?? 'completed';
+    while(!destination && reactions.length){await checkpoint();await event(reactions.shift());}
+    await checkpoint();return { destination, outcome };
+  }
   catch (error) { destination?.view?.dispose(); throw error; }
 }

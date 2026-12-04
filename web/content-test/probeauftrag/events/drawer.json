@@ -1,0 +1,1 @@
+{"kind":"event","id":"drawer","once":false,"steps":[{"type":"core:set-local","params":{"key":"drawer-open","value":true}},{"type":"core:feedback","params":{"text":"note.drawer"}}]}

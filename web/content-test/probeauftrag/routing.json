@@ -1,0 +1,14 @@
+{
+  "kind":"view","id":"routing","entry":"dial","title":"view.routing",
+  "pages":{
+    "dial":{"text":"line.dial","image":"asset:tube","controls":[
+      {"id":"green","label":"choice.green","next":"wrong"},
+      {"id":"blue","label":"choice.blue","next":"send"}
+    ]},
+    "wrong":{"text":"line.wrong","controls":[{"id":"retry","label":"choice.retry","next":"dial"}]},
+    "send":{"text":"line.send","controls":[{"id":"send","label":"choice.send","steps":[
+      {"type":"core:delay","params":{"ms":240}},{"type":"core:set-flag","params":{"key":"routed","value":true}},
+      {"type":"core:achieve","params":{"objective":"sent"}}
+    ]}]}
+  }
+}

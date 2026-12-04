@@ -1,0 +1,1 @@
+{"kind":"event","id":"light","once":false,"steps":[{"type":"core:set-local","params":{"key":"lamp-on","value":true}},{"type":"core:feedback","params":{"text":"note.lamp"}}]}

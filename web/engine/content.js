@@ -3,6 +3,7 @@ import { EngineError, requireThat, diagnostic, ptr } from './diagnostics.js';
 import { parseDocument } from './json.js';
 import { calls, checkDialogue } from './story-content.js';
 import { checkGlb } from './glb.js';
+import { collectRequirements } from './asset-requirements.js';
 
 const PATH = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/;
 const kinds = ['game', 'chapter', 'scene', 'profile', 'location', 'event'];
@@ -56,7 +57,7 @@ export async function openPackage(root, options = {}) {
   }
   for (const ref of Object.keys(definitions)) {
     const allowed = manifest.schemaSet === '1.0.0' ? kinds : [...kinds, 'speaker', 'dialogue',
-      ...(manifest.schemaSet==='1.3.0' ? ['animation','view'] : [])];
+      ...(['1.3.0','1.4.0'].includes(manifest.schemaSet) ? ['animation','view'] : [])];
     requireThat(allowed.includes(ref.split(':')[0]), 'SCHEMA.KIND', `Unsupported definition ${ref}.`, where('manifest.json', null, `/definitions/${ptr(ref)}`));
   }
   reference(manifest.entryGame, 'game', where('manifest.json', null, '/entryGame'));
@@ -93,7 +94,13 @@ export async function openPackage(root, options = {}) {
   async function resolveAsset(ref, source) {
     assetRef(ref, source, null);
     if (!assets.has(ref)) assets.set(ref, (async () => {
-      const { variants, category } = registry[ref], extra=category==='image'?{}:{category};
+      const { variants, category, production } = registry[ref], extra=category==='image'?{}:{category};
+      const loc=where(manifest.assetRegistry,ref,`/${ptr(ref)}/production`);
+      requireThat(!production?.optional || category!=='image','ASSET.MANDATORY','A primary or alternative image cannot be optional.',loc);
+      if(mode==='production' && production?.status && production.status!=='final'){
+        if(production.optional)return {id:ref,category,unavailable:true};
+        throw new EngineError('ASSET.UNFINISHED','Mandatory asset is not marked final.',loc);
+      }
       for (const tag of new Set([language, locales.default, undefined])) {
         for (const v of variants.filter(v => v.language === tag)) {
           try {
@@ -109,6 +116,7 @@ export async function openPackage(root, options = {}) {
           message: `Using a development placeholder for ${ref}.`, ...where(manifest.assetRegistry, ref, `/${ptr(ref)}/variants`) });
         return { id: ref, placeholder: true, ...extra };
       }
+      if(production?.optional)return {id:ref,category,unavailable:true};
       throw new EngineError('ASSET.REQUIRED', `No usable production ${category} for ${ref}.`, where(manifest.assetRegistry, ref, `/${ptr(ref)}/variants`));
     })().catch(error => { assets.delete(ref); throw error; }));
     return assets.get(ref);
@@ -122,6 +130,13 @@ export async function openPackage(root, options = {}) {
     const link = (target, kind, p) => reference(target, kind, at(ref, p));
     if (doc.kind === 'game' || doc.kind === 'chapter') {
       if (doc.title) text(doc.title,at(ref,'/title'));
+      if(doc.kind==='chapter'){
+        for(const [id,goal] of Object.entries(doc.objectives??{})) text(goal.label,at(ref,`/objectives/${id}/label`));
+        for(const [id,key] of Object.entries(doc.completion?.rewards??{})) text(key,at(ref,`/completion/rewards/${id}`));
+        if(doc.completion?.nextChapter) link(doc.completion.nextChapter,'chapter','/completion/nextChapter');
+        if(doc.completion?.mode==='automatic') requireThat(doc.completion.when || Object.values(doc.objectives??{}).some(g=>!g.optional),
+          'CHAPTER.EMPTY_COMPLETION','Automatic completion needs a required objective or condition.',at(ref,'/completion'));
+      }
       const lists = doc.kind === 'game' ? [['chapters','chapter','entryChapter']] :
         [['scenes','scene','entryScene'], ['profiles','profile','entryProfile']];
       for (const [key, kind, entry] of lists) {
@@ -156,6 +171,11 @@ export async function openPackage(root, options = {}) {
           if (obj.sprite.speaker) link(obj.sprite.speaker,'speaker',`${path}/sprite/speaker`);
         }
       });
+      if(doc.defaultEntry)requireThat(own(doc.entries??{},doc.defaultEntry),'ENTRY.POINT','Unknown default scene entry.',at(ref,'/defaultEntry'));
+      for(const [key,def] of Object.entries(doc.entries??{}))for(const id of Object.keys(def.positions??{})){
+        requireThat(ids.has(id),'ENTRY.TARGET','Unknown positioned scene instance.',at(ref,`/entries/${key}/positions/${id}`));
+      }
+      for(const field of ['onEnter','onObjective']) for(const [key,event] of Object.entries(doc[field]??{})) link(event,'event',`/${field}/${key}`);
     } else if (doc.kind==='animation') {
       doc.frames.forEach((f,i)=>{
         assetRef(f.asset,at(ref,`/frames/${i}/asset`));
@@ -211,9 +231,18 @@ export async function openPackage(root, options = {}) {
   }
   const game = await definition(manifest.entryGame);
   const flag = (chapter, key, source) => requireThat(own(chapter.flags, key), 'STATE.UNKNOWN', `Undeclared chapter flag ${key}.`, source);
+  const goal = (chapter,id,source) => requireThat(own(chapter.objectives??{},id),'OBJECTIVE.UNKNOWN',`Unknown objective ${id}.`,source);
+  function stateRefs(chapter,scene,call,source) {
+    if(['core:flag','core:set-flag'].includes(call.type))flag(chapter,call.params.key,source('/key'));
+    if(['core:local','core:set-local'].includes(call.type))requireThat(scene && own(scene.locals??{},call.params.key),'SCENE.LOCAL','Undeclared scene-local flag.',source('/key'));
+    if(['core:objective','core:achieve'].includes(call.type))goal(chapter,call.params.objective,source('/objective'));
+  }
+  function entrance(scene,id,source){if(id)requireThat(own(scene.entries??{},id),'ENTRY.POINT',`Unknown scene entry ${id}.`,source);}
   async function entry(chapterRef = game.entryChapter, profileRef, selectedScene) {
     requireThat(game.chapters.includes(chapterRef), 'ENTRY.CHAPTER', 'Chapter is not registered by the game.');
     const chapter = await definition(chapterRef);
+    if(chapter.completion?.nextChapter)requireThat(game.chapters.includes(chapter.completion.nextChapter),'REF.MEMBERSHIP','Next chapter is not registered by the game.',at(chapterRef,'/completion/nextChapter'));
+    for(const [call,,p] of calls(chapter))stateRefs(chapter,null,call,s=>at(chapterRef,`${p}/params${s}`));
     profileRef ??= chapter.entryProfile;
     requireThat(chapter.profiles.includes(profileRef), 'ENTRY.PROFILE', 'Profile is not registered by the chapter.', at(chapterRef, '/profiles'));
     const profile = await definition(profileRef);
@@ -221,11 +250,21 @@ export async function openPackage(root, options = {}) {
       (!selectedScene || selectedScene === profile.scene) && (profileRef !== chapter.entryProfile || profile.scene === chapter.entryScene),
       'ENTRY.CONTEXT', 'Profile does not initialise the requested scene/chapter.', at(profileRef, '/scene'));
     Object.keys(profile.flags).forEach(key => flag(chapter, key, at(profileRef, `/flags/${ptr(key)}`)));
+    (profile.suppliedObjectives??[]).forEach((id,i)=>goal(chapter,id,at(profileRef,`/suppliedObjectives/${i}`)));
+    if(profile.entry)entrance(await definition(profile.scene),profile.entry,at(profileRef,'/entry'));
     return { chapter, profile };
   }
-  async function prepareScene(chapter, sceneRef, {preflight=false}={}) {
+  async function prepareScene(chapter, sceneRef, {preflight=false,entryPoint}={}) {
     requireThat(chapter.scenes.includes(sceneRef), 'REF.MEMBERSHIP', `Scene ${sceneRef} is outside this chapter.`);
-    const scene = await definition(sceneRef), location = await definition(scene.location);
+    const original = await definition(sceneRef), location = await definition(original.location);
+    entrance(original,entryPoint,at(sceneRef,'/entries'));
+    const point=original.entries?.[entryPoint??original.defaultEntry];
+    for(const [key,e] of Object.entries(original.entries??{}))for(const [id,[x,y]] of Object.entries(e.positions??{})){
+      requireThat(x>=0&&x<=location.width&&y>=0&&y<=location.height,'ENTRY.BOUNDS','Entry position is outside the location.',at(sceneRef,`/entries/${key}/positions/${id}`));
+    }
+    const scene=point?.positions?{...original,objects:original.objects.map(o=>{
+      return own(point.positions,o.id)?{...o,x:point.positions[o.id][0],y:point.positions[o.id][1]}:o;
+    })}:original;
     const library = new Map(), visiting = new Set(), ids=new Set([location.background]);
     async function clip(ref) {
       if(library.has(ref))return;
@@ -251,10 +290,17 @@ export async function openPackage(root, options = {}) {
       } else if(doc.kind==='view') {
         for(const page of Object.values(doc.pages)){if(page.image)ids.add(page.image);if(page.model)ids.add(page.model.asset);}
       }
+      if(doc.kind==='scene'){
+        for(const [id,child] of Object.entries(doc.onObjective??{})){
+          goal(chapter,id,at(ref,`/onObjective/${id}`)); await prepare(child,await definition(child));
+        }
+        for(const child of Object.values(doc.onEnter??{}))await prepare(child,await definition(child));
+      }
       for (const [call, , path] of calls(doc)) {
         const p = call.params;
-        if (own(p, 'key')) flag(chapter, p.key, at(ref, `${path}/params/key`));
+        stateRefs(chapter,scene,call,s=>at(ref,`${path}/params${s}`));
         if (p.scene) requireThat(chapter.scenes.includes(p.scene), 'REF.MEMBERSHIP', 'Exit target is outside this chapter.', at(ref, `${path}/params/scene`));
+        if(preflight&&p.scene&&p.entry)entrance(await definition(p.scene),p.entry,at(ref,`${path}/params/entry`));
         if (call.type==='core:focus') requireThat(scene.objects.some(o => o.id === p.target && o.x >= 0 && o.x <= location.width && o.y >= 0 && o.y <= location.height),
           'FOCUS.TARGET', 'Focus target must have an anchor inside the active location.', at(ref, `${path}/params/target`));
         if (call.type==='core:animate' || call.type==='core:effect') {
@@ -282,7 +328,7 @@ export async function openPackage(root, options = {}) {
         media.set(id,{id,category:'model',unavailable:true});
       }
     }));
-    return { scene, location, library, media };
+    return { scene, location, library, media, entryPoint:entryPoint??original.defaultEntry, cameraLeft:point?.cameraLeft??0 };
   }
   async function gameplaySignature() {
     // Conservative v1: even presentation edits inside a definition may require reset.
@@ -295,7 +341,12 @@ export async function openPackage(root, options = {}) {
   function retainMedia(media) {
     for (const id of assets.keys()) if (!media.has(id)) assets.delete(id);
   }
-  return { manifest, game, language, contracts, definition, entry, prepareScene, resolveAsset, retainMedia, text, lookupText,
+  async function assetRequirements(chapterRef){
+    const {chapter}=await entry(chapterRef);
+    return {packageId:manifest.packageId,revision:manifest.revision,chapter:`chapter:${chapter.id}`,
+      assets:await collectRequirements(chapter,prepareScene,registry)};
+  }
+  return { manifest, game, language, contracts, definition, entry, prepareScene, resolveAsset, retainMedia, text, lookupText,assetRequirements,
     gameplaySignature, diagnostics: () => structuredClone([...warnings.values()]) };
 }
 

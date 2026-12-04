@@ -7,13 +7,16 @@ export function configureHud(panel,title,canvas,controls,status,pkg,label,onErro
   const dialogue=document.createElement('dialog'), menu=document.createElement('dialog');
   const toolbar=document.createElement('header'), media=matchMedia('(max-width: 700px), (max-height: 480px)');
   const opener=button(label('open'),open), icon=config.menu?.icon;
+  const finish=document.createElement('section'), outcome=document.createElement('strong'), reward=document.createElement('span');
+  const next=button(label('next.chapter'),()=>open('next')), chapters=button(label('chapters'),()=>open('chapters'));
+  finish.className='chapter-finish';finish.hidden=true;finish.append(outcome,reward,next,chapters);
   if(icon) opener.textContent=`${icon} ${label('open')}`;
   opener.setAttribute('aria-label',label('open')); opener.setAttribute('aria-haspopup','dialog');
   const listeners=new AbortController();
-  let commands,actions,layout,release,page,returnFocus,locked=false;
+  let commands,actions,layout,release,page,returnFocus,nextRef,locked=false;
   theme(panel,config); panel.className='game-hud';
   dialogue.className='dialogue-panel';menu.className='menu-panel';toolbar.className='hud-header';
-  toolbar.append(opener);panel.append(toolbar,title,canvas,controls,status,dialogue,menu);
+  toolbar.append(opener);panel.append(toolbar,title,canvas,controls,status,finish,dialogue,menu);
   function arrange() {
     layout={ title:'above',controls:config.controls ?? 'below',status:'below',menuSide:'end',dialogue:config.dialogue ?? 'below',
       ...config.layout,...(media.matches ? config.compactLayout : {}) };
@@ -31,13 +34,15 @@ export function configureHud(panel,title,canvas,controls,status,pkg,label,onErro
     if(returnFocus?.isConnected && !returnFocus.disabled) returnFocus.focus({preventScroll:true});
     returnFocus=undefined;
   }
-  function open() {
+  function open(screen) {
     if(!commands || menu.open)return;
     try {
       const available=layout.controls==='menu' ? actions() : [];
       returnFocus=document.activeElement; release=commands.suspend();
       menu.showModal();
       page=populateMenu(menu,pkg,label,{...commands,actions:available.map(a=>({...a,invoke(){resume();a.invoke();}})),resume});
+      if(screen==='chapters')page.chapters();
+      if(screen==='next')page.next(nextRef);
     } catch(error) {resume();onError(diagnostic(error));}
   }
   menu.oncancel=e=>{e.preventDefault();page?.back();};
@@ -54,7 +59,16 @@ export function configureHud(panel,title,canvas,controls,status,pkg,label,onErro
         }
       },{signal:listeners.signal});
     },
-    update(state) { locked=state.locked;arrange(); },
+    update(state) {
+      locked=state.locked;arrange();
+      finish.hidden=!(state.progression && state.completed);
+      if(!finish.hidden){
+        outcome.textContent=pkg.text('engine.completed');
+        reward.textContent=state.replay?label('replay.finished'):
+          state.rewards.map(r=>`${label('reward')}: ${pkg.text(r.label)}`).join(' · ');
+        nextRef=state.nextChapter;next.hidden=!nextRef;next.disabled=chapters.disabled=locked;
+      }
+    },
     openMenu:open,
     dialogue(line,respond,cancel) {
       if(!line){if(dialogue.open)dialogue.close();dialogue.replaceChildren();return;}
