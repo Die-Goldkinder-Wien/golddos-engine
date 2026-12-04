@@ -11,10 +11,24 @@ import {root,io,code} from './helpers.js';
 
 async function contract(v){return compileContracts(...await Promise.all(['schema','catalogue'].map(async name=>
   JSON.parse(await readFile(new URL(`../web/contracts/${v}/${name}.json`,import.meta.url))))));}
-const v18=await contract('1.8.0'),source=await nightshift(),game='definitions/game/nightshift.json';
+const v18=await contract('1.8.0'),source=await nightshift('nightshift-3'),game='definitions/game/nightshift.json';
 const options=(files,requests)=>({...io(files,requests),contracts:v18});
 const loc={file:'ui/test.css',ref:'game:test',pointer:'/hud/stylesheet'};
 const tick=()=>new Promise(setImmediate);
+test('1.9 opts individual submenus into overlays; ordinary pages remain valid and 1.8 retains its contract',async()=>{
+  const v19=await contract('1.9.0'),files=await nightshift('nightshift-4');
+  const pkg=await openPackage(root,{...io(files),contracts:v19}),g=structuredClone(pkg.game);
+  g.hud.menu.pages.drawer.buttons=[]; // The Engine supplies Close; no dummy action required.
+  v19.check('game',g);
+  v19.check('game',JSON.parse(source.get(game)));
+  const old=JSON.parse(source.get(game));old.hud.menu.pages.pult.presentation='overlay';
+  assert.throws(()=>v18.check('game',old),code('SCHEMA.INVALID'));
+  for(const [id,value,err] of [['drawer','popup','SCHEMA.INVALID'],['home','overlay','HUD.PAGE'],['pause','overlay','HUD.PAGE']]){
+    const invalid=new Map(files);edit(invalid,game,g=>{g.hud.menu.pages[id].presentation=value;});
+    await assert.rejects(openPackage(root,{...io(invalid),contracts:v19}),e=>
+      code(err)(e)&&e.diagnostic.pointer===`/hud/menu/pages/${id}/presentation`);
+  }
+});
 test('an authored GUI is opt-in: earlier packages remain unthemed; 1.8 fetches only the registered sheet and applicable resources',async()=>{
   const prior=await contract('1.7.0'),files=await nightshift('nightshift-2'),old=JSON.parse(files.get(game));
   assert.throws(()=>prior.check('game',JSON.parse(source.get(game))),code('SCHEMA.INVALID'));

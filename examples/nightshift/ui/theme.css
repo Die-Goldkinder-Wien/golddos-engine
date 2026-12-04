@@ -22,7 +22,27 @@
   border:2px solid var(--brass); border-radius:.3rem; background:var(--enamel); box-shadow:0 .6rem 2rem #0a161c88;
 }
 .gd-ui[data-ui="home"] {
-  background:radial-gradient(ellipse at 30% 15%,#345358,#132630 72%);
+  background:
+    radial-gradient(ellipse 7rem 2rem at 30% 19%,#ced7bc38,transparent),
+    radial-gradient(ellipse 5rem 1.6rem at 46% 18%,#ced7bc30,transparent),
+    radial-gradient(ellipse 9rem 2.4rem at 70% 71%,#a7c7c130,transparent),
+    radial-gradient(ellipse at 30% 15%,#345358,#132630 72%);
+  background-size:32rem 100%,32rem 100%,32rem 100%,100% 100%;
+  animation:gd-wolken 45s linear infinite;
+}
+@keyframes gd-wolken {
+  from { background-position:0 0,0 0,0 0,0 0; }
+  to { background-position:32rem 0,32rem 0,32rem 0,0 0; }
+}
+.gd-ui [data-ui="home-menu"] [data-id="hamburger"] {
+  position:fixed; top:max(.8rem,env(safe-area-inset-top)); left:max(.8rem,env(safe-area-inset-left));
+}
+.gd-ui [data-id="hamburger"]::before {
+  content:""; display:inline-block; width:1em; height:.7em; margin-inline-end:.5em; border-block:2px solid currentColor;
+  background:linear-gradient(currentColor,currentColor) center / 100% 2px no-repeat;
+}
+.gd-ui [data-ui="home-menu"] [data-command="start"] {
+  justify-self:end; min-inline-size:min(11rem,100%); text-align:center;
 }
 .gd-ui [data-ui="menu-heading"], .gd-ui [data-ui="view-heading"], .gd-ui [data-ui="speaker"] {
   font-family:Georgia,serif; color:#ffe3a3; letter-spacing:.035em;
@@ -52,6 +72,7 @@
 }
 .gd-ui [data-ui="menu"][data-state="opening"], .gd-ui [data-ui="menu"][data-state="closing"] { transform:translateX(-104%); }
 .gd-ui [data-ui="menu"]::backdrop { background:#06192288; }
+.gd-ui[data-ui="home"] [data-ui="menu"] { inline-size:min(20rem,50vw); }
 .gd-ui [data-ui="menu-items"] { gap:.45rem; }
 .gd-ui [data-ui="menu-items"] button { text-align:start; }
 .gd-ui [data-ui="menu"][data-page="pause"] [data-id="weiter"] {
@@ -69,6 +90,7 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .gd-ui [data-ui="menu"] { transition:none; }
+  .gd-ui[data-ui="home"] { animation:none; }
 }
 @media (forced-colors:active) {
   .gd-ui button:focus-visible { outline:3px solid Highlight; }

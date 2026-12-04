@@ -1,7 +1,7 @@
 {
   "title":"Main menu","open":"Game menu","paused":"Game paused","start":"Start game",
   "resume":"Resume","chapters":"Choose chapter","restart":"Restart chapter","actions":"Actions",
-  "fullscreen":"Enter fullscreen","windowed":"Exit fullscreen","back":"Back","confirm":"Start afresh",
+  "fullscreen":"Enter fullscreen","windowed":"Exit fullscreen","back":"Back","close":"Close","confirm":"Start afresh",
   "discard":"Current chapter progress will be discarded.","loading":"Loading …",
   "objectives":"Chapter objectives","goal.required":"Required","goal.optional":"Optional","goal.done":"Earned","goal.open":"Open",
   "goal.supplied":"Supplied on entry","reward":"Reward","next.chapter":"Next chapter",

@@ -36,6 +36,8 @@ Evidence for `nightshift-3`, schema set `1.8.0`. This is a focused check of the 
 
 Local GUI release check: **94/94 headless; 31/31 Chromium, 31/31 Firefox, 31/31 WebKit**, no skips. The touch cases use an emulated 390×780 viewport. See the device and assistive-technology sign-off below for the distinction from a physical-device test.
 
+**Title drawer (`nightshift-4`, schema `1.9.0`):** `tests/browser-release.mjs` measures the Start button before opening the drawer, then sends two real clicks/taps to that same screen coordinate. The first dismisses the modal with zero Start activations or scene requests; the second starts the station intro once. The test checks the identity and position of the original title controls, the running cloud animation, the native backdrop and focus restoration. Cases include an empty drawer, reduced motion, an ordinary parent submenu, nested navigation, and a content override for the translated Close button. Run the focused cases with `PW_BROWSER=chromium node --test --test-name-pattern='title overlay' tests/browser-release.mjs` (also `firefox` and `webkit`).
+
 ## Reproduce the checks
 
 ```sh

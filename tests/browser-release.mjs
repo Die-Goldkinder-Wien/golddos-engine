@@ -29,6 +29,85 @@ async function setup(t,opts={}){
   const c=await browser.newContext({reducedMotion:'reduce',...opts});t.after(()=>c.close());const p=await c.newPage(),errors=[];
   p.setDefaultTimeout(7500);p.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));return p;
 }
+for(const touch of [false,true])for(const reduced of [false,true]){
+  test(`title overlay (${touch?'touch':'mouse'}, ${reduced?'reduced motion, empty page':'animated'}): first press dismisses, second starts the intro`,async t=>{
+    const viewport=touch?{width:390,height:780}:{width:1280,height:720};
+    const p=await setup(t,{viewport,hasTouch:touch,reducedMotion:reduced?'reduce':'no-preference'});
+    if(reduced)await p.route('**/definitions/game/nightshift.json',async route=>{
+      const g=await (await route.fetch()).json();g.hud.menu.pages.drawer.buttons=[];await route.fulfill({json:g});
+    });
+    const requests=[];p.on('request',r=>{if(r.url().includes('/definitions/scene/'))requests.push(r.url());});
+    await p.goto(url+(touch?'?lang=en':''));
+    const home=p.locator('[data-ui=home-menu]'),burger=home.locator('[data-id=hamburger]'),start=home.locator('[data-command=start]');
+    const drawer=p.locator('[data-ui=home] [data-ui=menu]'),close=button(drawer,touch?'Close':'Schließen');
+    const press=loc=>touch?loc.tap():loc.click(),at=(x,y)=>touch?p.touchscreen.tap(x,y):p.mouse.click(x,y);
+    await start.waitFor();
+    const box=await start.boundingBox(),heading=await home.getByRole('heading').boundingBox();
+    const x=box.x+box.width/2,y=box.y+box.height/2;
+    await start.evaluate(b=>{
+      const card=b.closest('[data-ui=home-menu]'),screen=card.parentElement,cloud=screen.getAnimations()[0];
+      window.observed={b,card,title:card.querySelector('h1'),cloud,t:cloud?.currentTime,starts:0};
+      b.addEventListener('click',()=>window.observed.starts++);
+    });
+    await press(burger);await close.waitFor();
+    await drawer.evaluate(d=>Promise.all(d.getAnimations().map(a=>a.finished)));
+    const rect=await drawer.boundingBox();assert.equal(rect.x,0);assert.equal(rect.height,viewport.height);assert.ok(x>rect.x+rect.width);
+    assert.equal(await drawer.evaluate(d=>d.matches(':modal')&&d.dataset.state==='open'),true);
+    if(!reduced)assert.equal(await home.evaluate(async card=>{
+      const animation=window.observed.cloud,at=animation.currentTime;
+      await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+      return card.parentElement.getAnimations().includes(animation)&&animation.playState==='running'&&animation.currentTime>at;
+    }),true,'Clouds are still moving while the modal is open');
+    assert.match(await drawer.evaluate(d=>getComputedStyle(d,'::backdrop').backgroundColor),/rgba\(6, 25, 34,/);
+    assert.deepEqual(await start.boundingBox(),box);assert.deepEqual(await home.locator('h1').boundingBox(),heading);
+    assert.equal(await drawer.evaluate((d,{x,y})=>document.elementFromPoint(x,y)===d,{x,y}),true);
+    await press(drawer.getByRole('heading'));await at(rect.x+rect.width/2,rect.y+rect.height-18);
+    assert.equal(await drawer.getAttribute('data-state'),'open','Heading and empty drawer space are not the backdrop');
+    if(reduced)assert.equal(await drawer.getByRole('button').count(),1);
+    await close.focus();await p.keyboard.press('Tab');
+    assert.equal(await drawer.evaluate(d=>document.activeElement===d.querySelector('button')),true);
+    await p.keyboard.press('Shift+Tab');assert.equal(await close.evaluate(b=>b===document.activeElement),true);
+    await drawer.evaluate((d,{x,y})=>new MutationObserver((changes,observer)=>{
+      if(d.dataset.state==='closing')window.observed.closing=d.matches(':modal')&&document.elementFromPoint(x,y)===d;
+      if(d.dataset.state==='closed')observer.disconnect();
+    }).observe(d,{attributes:true,attributeFilter:['data-state']}),{x,y});
+    await at(x,y);await drawer.waitFor({state:'hidden'});
+    if(!reduced)assert.equal(await p.evaluate(()=>window.observed.closing),true,'The closing transition still shields Start');
+    assert.deepEqual(await start.boundingBox(),box);assert.deepEqual(await home.getByRole('heading').boundingBox(),heading);
+    assert.equal(await burger.evaluate(b=>b===document.activeElement&&b.getAttribute('aria-expanded')==='false'),true);
+    assert.equal(await start.evaluate((b,reduced)=>{
+      const v=window.observed,card=b.closest('[data-ui=home-menu]'),cloud=card.parentElement.getAnimations()[0];
+      return v.starts===0&&v.b===b&&v.card===card&&v.title===card.querySelector('h1')&&
+        (reduced?!cloud:cloud===v.cloud&&cloud.currentTime>v.t&&cloud.playState==='running');
+    },reduced),true,'Original title, Start and cloud animation survive the whole interaction');
+    assert.deepEqual(requests,[]);await at(x,y);
+    await p.getByRole('status').filter({hasText:touch?'Your courier shift':'Dein Botendienst'}).waitFor();
+    assert.equal(await p.evaluate(()=>window.observed.starts),1);
+    assert.equal(requests.filter(u=>u.endsWith('/station-entrance.json')).length,1);
+  });
+}
+
+test('title overlay: Escape and localised Close restore a nested launcher; ordinary submenus still use the card',async t=>{
+  const p=await setup(t);
+  await p.route('**/definitions/game/nightshift.json',async route=>{
+    const g=await (await route.fetch()).json();
+    g.hud.buttons.index={label:'ui.settings',page:'index'};g.hud.menu.pages.index={buttons:['hamburger']};
+    g.hud.menu.pages.home.buttons=['dienstbeginn','index'];await route.fulfill({json:g});
+  });
+  await p.route('**/content/locales/de.json',async route=>{
+    const res=await route.fetch(),table=await res.json();table['engine.menu.close']='Pult zuklappen';await route.fulfill({json:table});
+  });
+  await p.goto(url);const card=p.locator('[data-ui=home-menu]'),dialog=p.locator('dialog[data-ui=menu]');
+  await button(card,'Einstellungen').click();assert.equal(await card.getAttribute('data-page'),'index');
+  const burger=card.locator('[data-id=hamburger]');await burger.focus();await p.keyboard.press('Enter');
+  assert.equal(await burger.getAttribute('aria-haspopup'),'dialog');assert.equal(await burger.getAttribute('aria-expanded'),'true');
+  await button(dialog,'Kapitel wählen').click();await button(dialog,'Zurück').click();await dialog.getByRole('heading',{name:'Schichtpult'}).waitFor();
+  await p.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+  assert.equal(await burger.evaluate(b=>b===document.activeElement),true);
+  await p.keyboard.press('Space');await button(dialog,'Pult zuklappen').click();await dialog.waitFor({state:'hidden'});
+  assert.equal(await burger.evaluate(b=>b===document.activeElement),true);assert.equal(await card.getAttribute('data-page'),'index');
+  await p.keyboard.press('Escape');await button(card,'Spiel starten').waitFor();
+});
 for(const device of ['keyboard','touch'])test(`content drawer (${device}): edge tab, modal animation, stable viewport and return focus`,async t=>{
   const phone=device==='touch',viewport=phone?{width:390,height:780}:{width:1280,height:720};
   const p=await setup(t,{viewport,hasTouch:phone,reducedMotion:'no-preference'});await p.goto(url+'?chapter=chapter:sky-observatory');
@@ -184,7 +263,7 @@ test('assembled static application reloads a real IndexedDB checkpoint from the 
   await button(p,'Ins Fotolabor').click();await button(p,'Negativ einstecken').click();await button(p,'Spielmenü').click();
   await button(p,'Spielstände').click();await button(p,'Spielstand A · Leer').click();await button(p,'Speichern').click();
   await p.getByText('Spielstand gespeichert.').waitFor();
-  await p.goto(url);await button(p,'Spielstände').click();await button(p,'Spielstand A · Belegt').click();await button(p,'Laden').click();
+  await p.goto(url);await button(p,'Spielmenü').click();await button(p,'Spielstände').click();await button(p,'Spielstand A · Belegt').click();await button(p,'Laden').click();
   await p.getByRole('heading',{name:'Im Fotolabor'}).waitFor();assert.equal(await button(p,'Negativ einstecken').count(),0);
   await button(p,'Spielmenü').click();await button(p.getByRole('dialog',{name:'Schichtpult'}),'Rucksack').click();await button(p,'Kometennegativ × 1').waitFor();
   await button(p,'Zurück').click();await button(p,'Spielstände').click();await button(p,'Spielstand A · Belegt').click();await button(p,'Löschen').click();
@@ -232,7 +311,7 @@ test('one continuous release playthrough: station → workshop → archive → d
   await click('Leerer Diarahmen · Dia rahmen');await click('Zur Kuppel');await click('Rucksack');await click('Gerahmtes Dia × 1');
   await click('Dia in den Projektor schieben');await click('Projektor einschalten');await p.getByText('Belohnung: Erster Abzug des Nachtbildes').waitFor();
   await click('Spielmenü');await click('Spielstände');await click('Spielstand B · Leer');await click('Speichern');await p.getByText('Spielstand gespeichert.').waitFor();
-  await p.reload();await click('Spielstände');await click('Spielstand B · Belegt');await click('Laden');await p.getByText('Belohnung: Erster Abzug des Nachtbildes').waitFor();
+  await p.reload();await click('Spielmenü');await click('Spielstände');await click('Spielstand B · Belegt');await click('Laden');await p.getByText('Belohnung: Erster Abzug des Nachtbildes').waitFor();
   await p.locator('.chapter-finish').getByRole('button',{name:'Kapitel wählen'}).click();
   assert.equal(await p.getByRole('dialog',{name:'Kapitel wählen'}).getByRole('button',{name:/Abgeschlossen$/}).count(),5);
 });

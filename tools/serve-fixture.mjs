@@ -12,7 +12,7 @@ export async function serveFixture(port = 0, { adventure = false, workshop=false
   const source=campaign?await nightshift():await readFixture(dir?new URL(`web/content-test/${dir}/`,root):undefined);
   const manifest=JSON.parse(source.get('manifest.json'));
   const saved=dir||campaign?new Map([[manifest.revision,source]]):revisions(source);
-  if(campaign)for(const rev of ['nightshift-1','nightshift-2'])saved.set(rev,await nightshift(rev));
+  if(campaign)for(const rev of ['nightshift-1','nightshift-2','nightshift-3'])saved.set(rev,await nightshift(rev));
   let origin;
   const server = createServer(async (req, res) => {
     function send(code, body, type = 'text/plain') {

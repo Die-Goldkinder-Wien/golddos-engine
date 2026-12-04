@@ -4,13 +4,14 @@
   "variables":{"entries":{"initial":0,"min":0,"max":1000}},
   "sharedItems":{"badge":"item:duty-badge"},
   "saves":{"manual":true,"auto":"auto","slots":{"auto":"slot.auto","a":"slot.a","b":"slot.b"},
-    "acceptFrom":[{"schemaSet":"1.6.0","revision":"nightshift-1"},{"schemaSet":"1.7.0","revision":"nightshift-2"}]},
+    "acceptFrom":[{"schemaSet":"1.6.0","revision":"nightshift-1"},{"schemaSet":"1.7.0","revision":"nightshift-2"},{"schemaSet":"1.8.0","revision":"nightshift-3"}]},
   "hud":{
     "stylesheet":"ui/theme.css","layout":{"mode":"overlay","menuSide":"start"},
     "surface":"#19323c","text":"#fff2d6","accent":"#ffcb71",
     "components":{"menu-toggle":{"visible":false}},
     "buttons":{
       "lasche":{"command":"menu","label":"ui.open","icon":"asset:ui-ticket"},
+      "hamburger":{"page":"drawer","label":"ui.open"},
       "dienstbeginn":{"command":"start"},"weiter":{"command":"resume"},
       "rucksack":{"command":"inventory","label":"ui.bag","icon":"asset:ui-bag"},
       "dienstbuch":{"action":{"type":"core:open-view","params":{"view":"view:shift-journal"}},"label":"ui.journal","icon":"asset:ui-journal"},
@@ -23,7 +24,8 @@
     },
     "shortcuts":["lasche","rucksack"],
     "menu":{"pages":{
-      "home":{"buttons":["dienstbeginn","ablage","fahrplan"]},
+      "home":{"buttons":["dienstbeginn","hamburger"]},
+      "drawer":{"presentation":"overlay","title":"ui.drawer","buttons":["ablage","fahrplan"]},
       "pause":{"title":"ui.drawer","buttons":["weiter","rucksack","dienstbuch","marke","aktionen","mehr","ziele","hinweis","fahrplan","ablage","einstellungen"]},
       "pult":{"title":"ui.settings","buttons":["ton","sprache","ganzbild","neustart"]}
     }}

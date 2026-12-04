@@ -2,11 +2,11 @@
 
 **Farben, Positionen, Abstände und Animationen** gehören in eine CSS-Datei deines Spiels. **Welche Buttons es gibt und was sie tun**, steht in der Game-Definition. Für beides brauchst du weder Engine-JavaScript noch Änderungen an `web/engine/style.css`.
 
-Die **Nachtschicht** ist das lauffähige Beispiel: [Game-Definition](../examples/nightshift/game.json) · [Stylesheet](../examples/nightshift/ui/theme.css) · [Icons und Beschriftungen](../examples/nightshift/ui/). Klicke im Spiel auf die linke Lasche **Spielmenü**, dann auf **Dienstbuch**. **Rucksack** ist derselbe Button an zwei Orten: als Direktzugriff in der Szene und als Eintrag im Schichtpult.
+Die **Nachtschicht** ist das lauffähige Beispiel: [Game-Definition](../examples/nightshift/game.json) · [Stylesheet](../examples/nightshift/ui/theme.css) · [Icons und Beschriftungen](../examples/nightshift/ui/). Am Titel öffnet der Hamburger **Spielmenü** einen Drawer mit Spielständen und Kapitelwahl. In der Szene öffnet die linke Lasche das Schichtpult mit **Dienstbuch** und **Rucksack**.
 
 ## 1. Das Stylesheet anmelden
 
-1. Im **Content-Manifest** `schemaSet` auf `"1.8.0"` und `requires.major` / `requires.minMinor` auf `1` / `8` setzen. Vorhandene `capabilities`, Definitionen und Sprachdateien beibehalten.
+1. Im **Content-Manifest** `schemaSet` auf `"1.9.0"` und `requires.major` / `requires.minMinor` auf `1` / `9` setzen. Vorhandene `capabilities`, Definitionen und Sprachdateien beibehalten. Themes ohne Titel-Overlay werden bereits von `1.8.0` unterstützt.
 2. Im Verzeichnis mit `manifest.json` den Unterordner `ui/` und darin `theme.css` anlegen. Der Pfad ist relativ zum Paketstamm, auch wenn die Game-Definition unter `definitions/game/` liegt.
 3. In der von `manifest.entryGame` bezeichneten **Game-Definition** die folgenden Felder in `hud` ergänzen:
 
@@ -71,7 +71,7 @@ Trage `"dienstbuch"` an der gewünschten Stelle in `menu.pages.pause.buttons` od
 | `label`, `icon` | `label` ist ein Textschlüssel; bei `command` ohne eigenes Label wird der übersetzte Standardname verwendet. Bei `page` und `action` ist ein Label Pflicht. Das optionale Bild ist dekorativ; der Text bleibt der zugängliche Name. |
 | `shortcuts` | IDs in der Szene, in DOM- und Tab-Reihenfolge. Ein `menu`-Shortcut öffnet das Pausenmenü, `inventory` direkt das Inventar. `start` und `resume` gehören auf Menüseiten. |
 | `menu.pages` | `home` ersetzt die Titelseite, `pause` die Pausenseite. Für jede fehlende Hauptseite greift die bisherige Konfiguration (`menu.items` bzw. Standardliste). In einer eigenen Hauptseite müssen `start` bzw. `resume` ohne Bedingung erreichbar sein. |
-| `page`, `buttons` einer Seite | `page` verweist auf eine eigene Unterseite. Ihr `buttons`-Array bestimmt Reihenfolge und Inhalt. **Zurück** wird automatisch ergänzt, auch bei mehreren Ebenen. Keine Zyklen; eigene Seiten-IDs dürfen keine eingebauten Seiten ersetzen. |
+| `page`, `buttons` einer Seite | `page` verweist auf eine eigene Unterseite. Ihr `buttons`-Array bestimmt Reihenfolge und Inhalt. Normale Unterseiten erhalten **Zurück**. Ab 1.9 kann eine Unterseite mit `presentation: "overlay"` über der Titelkarte geöffnet werden (siehe unten). Keine Zyklen; eigene Seiten-IDs dürfen keine eingebauten Seiten ersetzen. |
 | `chapter`, `scene` | Optionaler Geltungsbereich eines Buttons, z. B. `"chapter":"chapter:sky-observatory","scene":"scene:sky-lab"`. `scene` erfordert `chapter`. Szenenlokale Aktionen auf ihren tatsächlichen Geltungsbereich beschränken. |
 | `visibleWhen`, `enabledWhen` | Ist die Bedingung `visibleWhen` nicht erfüllt, fehlt der Button. Ist nur `enabledWhen` nicht erfüllt, bleibt er sichtbar und gesperrt. Beide Felder erwarten Engine-Bedingungen der Form `{ "type": …, "params": … }`. |
 | `components` | `title`, `actions`, `status`, `menu-toggle`, `shortcuts`, `completion` akzeptieren `visible: false` und/oder `visibleWhen`. Die normale Menütaste bleibt als Rückweg sichtbar, wenn kein verfügbarer `menu`-Shortcut sie ersetzt. Eine ausgeblendete Aktionsleiste lässt sich über den Befehl `actions` erreichen. |
@@ -112,6 +112,31 @@ Diese Regeln in `ui/theme.css` sind zusammen mit dem `hud`-Beispiel oben verwend
 
 Nur das Menü bewegt sich. Beim Öffnen setzt die Engine `opening`, öffnet den nativen modalen Dialog und wechselt für das Animationsziel auf `open`. Bei `closing` bleiben Welt und Eingabe bis zum Ende gesperrt. Die Engine wartet auf endliche Animationen/Übergänge **am Menü selbst**, höchstens eine Sekunde. Nach `closed` geht der Fokus zum Auslöser zurück. Bei reduzierter Bewegung erfolgt der Menüwechsel sofort.
 
+### Seitenmenü über dem Titelbildschirm
+
+Dein Hamburger zeigt schon mit `"page": "drawer"` auf eine Unterseite? Mit **Schema `1.9.0` / API `1.9`** ergänze in `game.hud.menu.pages` nur die Darstellungsart:
+
+```json
+"drawer": {
+  "title": "menu.title",
+  "buttons": [],
+  "presentation": "overlay"
+}
+```
+
+`menu.title` gehört in die Sprachdateien. Ein minimaler Einstieg ist `"home": {"buttons":["start","hamburger"]}` mit den Buttondefinitionen `"start": {"command":"start"}` und `"hamburger": {"page":"drawer","label":"menu.title"}`. Bei leerer Liste erscheint nur **Schließen**; mit Button-IDs in `drawer.buttons` kommen deine Einträge dazu.
+
+Der Titel bleibt einschließlich seiner laufenden CSS-Animationen montiert. Der Dialog liegt daneben unter derselben `.gd-ui`-Wurzel und verwendet die Menüregeln aus Abschnitt 3. Regeln nur für einen Titel-Drawer lassen sich z. B. so ergänzen:
+
+```css
+.gd-ui[data-ui="home"] [data-ui="menu"] { width: min(20rem, 50vw); }
+.gd-ui[data-ui="home"] [data-ui="menu"]::backdrop { background: rgb(8 20 30 / .45); }
+```
+
+`data-page="drawer"` bezeichnet die Einstiegsseite im Dialog; beim Navigieren im Drawer wechselt `data-page` zur jeweiligen Unterseite. **Zurück** navigiert innerhalb des Drawers. **Esc**, der durchgehend vorhandene Button `[data-id="close"]` und ein Klick/Tap auf die Abdunklung schließen den ganzen Titel-Drawer. Der schließende Klick wird verbraucht und der Fokus kehrt zum öffnenden Button zurück. Der Standardtext „Schließen“/„Close“ lässt sich im Content mit `engine.menu.close` übersetzen.
+
+Ohne `presentation` wechselt der Hamburger wie bisher die Seite in der Titelkarte. `presentation: "overlay"` ist für eigene Unterseiten bestimmt; `home` und `pause` sind Einstiegspunkte. Ist bereits ein Menüdialog offen, navigiert er im selben Dialog weiter.
+
 ## 4. Globale Regeln gezielt überschreiben
 
 ```css
@@ -136,7 +161,7 @@ Die öffentlichen Variablen `--hud-surface`, `--hud-text`, `--hud-accent`, `--hu
 |---|---|
 | Bildschirm | `.gd-ui[data-ui="home"]`, `.gd-ui[data-ui="scene"]`; an der Szene `data-id="scene:…"`, `data-layout` (`flow` oder `overlay`), `data-paused` und `data-busy` (je `true`/`false`; `busy` bezeichnet die gesperrte Szeneninteraktion). `lang` gilt für den ganzen Bildschirm. |
 | Szene und HUD | `data-ui="viewport"`, `toolbar`, `scene-title`, `menu-toggle`, `shortcuts`, `actions`, `status`, `alert`, `graphics-status`, `completion`. Aktionsbuttons tragen die Objekt-ID der Szene. Shortcuts und definierte Menüeinträge tragen die eigene Button-ID. `button-icon` ist das dekorative `<img>`. |
-| Titel und Menü | `home-menu` bzw. `menu` enthalten `menu-heading`, `menu-items` und `menu-notice`. `data-page` ist bei definierten Hauptseiten `home` oder `pause`, sonst `root`; bei einer eigenen Unterseite deren ID. Das Pausenmenü hat `data-state` (`closed`, `opening`, `open`, `closing`), `[open]`, `::backdrop`, beim Laden `[aria-busy="true"]`. |
+| Titel und Menü | `home-menu` bzw. `menu` enthalten `menu-heading`, `menu-items` und `menu-notice`. `data-page` ist bei definierten Hauptseiten `home` oder `pause`, sonst `root`; bei einer eigenen Unterseite deren ID. Das Pausenmenü und der Titel-Drawer (ab 1.9) haben `data-state` (`closed`, `opening`, `open`, `closing`), `[open]`, `::backdrop`, beim Laden `[aria-busy="true"]`. |
 | Eingebaute Menüseiten | `data-page="chapters"`, `objectives`, `inventory`, `item`, `combine`, `hints`, `hint`, `slots`, `slot`, `audio`, `language`, `actions`, `verbs`, `confirm`. Inventarzeilen tragen die Slot-ID, `item`/`combine` zusätzlich `data-item` am Menü. Kapitelbuttons tragen die Kapitelreferenz, Sprachbuttons das Sprachkürzel. `data-ui="objectives"` benennt die Zielliste, `volume` den Lautstärkeregler. |
 | Dialog | `data-ui="dialogue"` trägt Dialogreferenz als `data-id` und Knoten-ID als `data-page`; darin `speaker`, `line`, `dialogue-actions`. Antwortbuttons tragen die Choice-ID. Verkettete Zeilen und die Steuerung haben `next`, `cancel`, `menu`. |
 | Inspektion und Formulare | `data-ui="view"` trägt Ansichtsreferenz und Seiten-ID. Darin `view-heading`, `view-text`, `view-media`, `view-tools`, `view-actions`, `view-form`. Zugriff z. B. über `[data-ui="view-form"] label`, `input`, `[data-id="submit"]`. Ansichtsbuttons tragen ihre Control-ID. |

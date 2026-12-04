@@ -30,6 +30,7 @@ export function checkGui(game,{at,text,link,image}){
     ids(p.buttons,`/hud/menu/pages/${id}/buttons`);
     if(p.title)text(p.title,at(`/hud/menu/pages/${id}/title`));
     if(id==='home'||id==='pause'){
+      requireThat(!p.presentation,'HUD.PAGE','Only submenus may open as overlays.',at(`/hud/menu/pages/${id}/presentation`));
       const required=id==='home'?'start':'resume';
       requireThat(p.buttons.some(key=>{
         const b=buttons[key];return b.command===required&&!b.chapter&&!b.visibleWhen&&!b.enabledWhen;

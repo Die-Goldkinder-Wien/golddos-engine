@@ -65,11 +65,14 @@ test('one assembled, bilingual five-chapter package passes full preflight in bot
   assert.equal((await verifyRelease(out)).revision,'nightshift-1');
   await appendFile(join(out,'index.html'),' ');await assert.rejects(verifyRelease(out),/Integrity mismatch/);
 });
-test('nightshift-3 restores earned progress from both shipped GUI predecessors without rewriting their slots',async()=>{
+for(const [version,target] of [['1.8.0','nightshift-3'],['1.9.0','nightshift-4']])
+test(`${target} restores earned progress from its shipped GUI predecessors without rewriting their slots`,async()=>{
   const pin=async v=>compileContracts(...await Promise.all(['schema','catalogue'].map(async n=>
     JSON.parse(await readFile(new URL(`../web/contracts/${v}/${n}.json`,import.meta.url))))));
-  const current=await pin('1.8.0'),files=await nightshift();
-  for(const [v,revision] of [['1.6.0','nightshift-1'],['1.7.0','nightshift-2']]){
+  const current=await pin(version),files=await nightshift(target);
+  const sources=[['1.6.0','nightshift-1'],['1.7.0','nightshift-2']];
+  if(target==='nightshift-4')sources.push(['1.8.0','nightshift-3']);
+  for(const [v,revision] of sources){
     const store=storage(),prior=await setup(store,await nightshift(revision),undefined,await pin(v));
     await prior.e.interact('lab');await prior.e.interact('film');await prior.c.save('a',0);
     const key=[...store.rows.keys()].find(k=>k.endsWith('|a')),saved=structuredClone(store.rows.get(key));

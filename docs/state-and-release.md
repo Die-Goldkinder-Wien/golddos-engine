@@ -2,7 +2,7 @@
 
 The [Night Shift source](../examples/nightshift/) composes five neutral Engine chapters into one game. The authoring-only [composer](../tools/nightshift.mjs) namespaces references and source text, connects the chapter outcomes and emits one ordinary package. The commercial Content Project is still an independent checkout.
 
-The current export, `nightshift-3`, uses [the 1.8 GUI contract](gui-themes.md) and accepts tested saves from `nightshift-1` and `nightshift-2`. `nightshift('nightshift-1')` and `nightshift('nightshift-2')` in the composer reproduce their original content.
+The current export, `nightshift-4`, uses [the 1.9 title drawer](gui-themes.md#seitenmenü-über-dem-titelbildschirm) and accepts tested saves from `nightshift-1`, `nightshift-2` and `nightshift-3`. Passing one of those revisions to `nightshift(revision)` in the composer reproduces its original content.
 
 ## Play or deploy
 
@@ -12,7 +12,7 @@ node tools/verify-release.mjs /tmp/gold-nightshift-v1
 python3 -m http.server 8000 --bind 127.0.0.1 --directory /tmp/gold-nightshift-v1
 ```
 
-Open `/`; `?lang=en` starts in English and `?chapter=chapter:sky-observatory` enters the last chapter independently. For a Content Project use `node tools/release.mjs web/content NEW_DIRECTORY`. Node is only required to **assemble** or verify a release. The resulting directory needs a static HTTP server. Its layout is `index.html`, `engine/`, `contracts/`, `vendor/`, `content/` and `release.json`. The title screen can start a new game or load a slot.
+Open `/`; `?lang=en` starts in English and `?chapter=chapter:sky-observatory` enters the last chapter independently. For a Content Project use `node tools/release.mjs web/content NEW_DIRECTORY`. Node is only required to **assemble** or verify a release. The resulting directory needs a static HTTP server. Its layout is `index.html`, `engine/`, `contracts/`, `vendor/`, `content/` and `release.json`. Use **Start game** on the title card or **Game menu → Saved games** to load a slot.
 
 Assembly preflights every declared language, checks vendor SHA-256 and copies registered content, declared plain-text licence notices and the matching installed contract. It does not recursively copy the Content checkout. Font, image, model and audio variants in 1.6 pass format/header checks; mandatory missing files or budget violations block assembly. Browser decode and gameplay tests complement these structural checks. `release.json` identifies the package, exact runtime file hashes, schema/API, language reports and source Git revision where available. Hashes describe the bytes actually exported, including a working-tree build. They detect changes relative to the inventory; they are not a digital signature.
 

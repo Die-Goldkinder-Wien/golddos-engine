@@ -4,18 +4,18 @@ import {readFixture} from './fixture-revisions.mjs';
 const examples=new URL('../examples/nightshift/',import.meta.url), json=async name=>JSON.parse(await readFile(new URL(name,examples)));
 const type=(type,params)=>({type:`core:${type}`,params});
 
-export async function nightshift(revision='nightshift-3'){
-  const version=['nightshift-1','nightshift-2','nightshift-3'].indexOf(revision)+1;
+export async function nightshift(revision='nightshift-4'){
+  const version=['nightshift-1','nightshift-2','nightshift-3','nightshift-4'].indexOf(revision)+1;
   if(!version)throw Error('Unknown Night Shift revision.');
-  const game=await json(version===3?'game.json':`game-${version}.json`),de=await json('de.json'),en=await json('en.json');
+  const game=await json(version===4?'game.json':`game-${version}.json`),de=await json('de.json'),en=await json('en.json');
   const files=new Map(),assets={},defs={},caps={'core:add':1},docs=new Map();
-  if(version===3){
+  if(version>=3){
     // The sample's UI art, sheets, actions and views are data too. Only
     // declared resources enter the assembled package.
     const source=await readFixture(examples),part=await json('ui/package-part.json');
     const get=path=>{if(!source.has(path))throw Error(`Missing Night Shift resource: ${path}`);return source.get(path);};
     Object.assign(caps,part.requires.capabilities);
-    if(game.hud.stylesheet)files.set(game.hud.stylesheet,get(game.hud.stylesheet));
+    if(game.hud.stylesheet)files.set(game.hud.stylesheet,get(version===3?'ui/theme-3.css':game.hud.stylesheet));
     for(const [id,row] of Object.entries(JSON.parse(get(part.assetRegistry)))){
       assets[id]=row;for(const {path} of row.variants)files.set(path,get(path));
     }

@@ -1,5 +1,6 @@
 import { diagnostic, requireThat } from './diagnostics.js';
 import {button,part,decorate} from './gui-elements.js';
+import {titleDrawer} from './menu-dialog.js';
 export {button} from './gui-elements.js';
 
 const dictionaries = new Map();
@@ -22,19 +23,22 @@ export function theme(element, config = {}) {
 export function explanation(label,d){return `${d.code}: ${label(`error.${d.code.toLowerCase()}`)??d.message}`;}
 
 /** Reused by the title screen and the scene-owned pause dialog. All navigation goes through the Engine. */
-export function populateMenu(container, pkg, label, commands) {
-  const h=part(document.createElement(commands.resume?'h2':'h1'),'menu-heading'), list=part(document.createElement('div'),'menu-items'), info=part(document.createElement('p'),'menu-notice');
+export function populateMenu(container, pkg, label, commands, {entryPage,closeDrawer}={}) {
+  const homeCard=!commands.resume&&!closeDrawer;
+  const h=part(document.createElement(homeCard?'h1':'h2'),'menu-heading'), list=part(document.createElement('div'),'menu-items'), info=part(document.createElement('p'),'menu-notice');
   const minor=pkg.contracts.catalogue.engineApi.minor, modern=minor>=4;
   const items=pkg.game.hud?.menu?.items ?? [...(minor>=5?['inventory','hints']:[]),...(modern?['objectives']:[]),'chapters','restart','fullscreen'];
   list.className='menu-items'; info.setAttribute('role','alert'); container.replaceChildren(h,list,info);
+  const close=closeDrawer&&button(label('close'),closeDrawer,'close');
+  if(close)container.append(close);
   const {buttons={},menu={}}=pkg.game.hud??{},pages=menu.pages??{};
-  let pending=false,live=true,screen,goBack,returnTo=root;
+  let pending=false,live=true,screen,goBack,returnTo=root,drawer;
   const add=(name,action,id)=>{const b=button(name,action,id);list.append(b);return b;};
   function page(title,name) {
     screen=name;container.dataset.page=name;delete container.dataset.item;goBack=returnTo;h.textContent=title;list.replaceChildren();info.textContent='';
     if (container.tagName==='DIALOG') container.setAttribute('aria-label',title);
   }
-  function first(){ list.querySelector('button:not(:disabled)')?.focus({preventScroll:true}); }
+  function first(){ (list.querySelector('button:not(:disabled)')??close)?.focus({preventScroll:true}); }
   async function run(work) {
     if (pending || !live) return;
     pending=true;list.inert=true;container.setAttribute('aria-busy','true');info.textContent=label('loading');
@@ -197,14 +201,21 @@ export function populateMenu(container, pkg, label, commands) {
     }
   }
   const commandName=id=>label(id==='fullscreen'&&document.fullscreenElement?'windowed':id==='verbs'?'context.actions':id==='menu'?'open':id);
+  const opensDrawer=id=>homeCard&&id&&pages[id]?.presentation==='overlay';
+  function navigate(id,back,event){
+    if(!opensDrawer(id)){authored(id,back);return;}
+    drawer??=titleDrawer(container.parentElement,(dialog,entryPage,closeDrawer)=>
+      populateMenu(dialog,pkg,label,commands,{entryPage,closeDrawer}));
+    drawer.open(id,event.currentTarget);
+  }
   function binding(id,back){
     const b=buttons[id],flags=commands.guiButton?.(id)??{visible:!b.chapter&&!b.visibleWhen,enabled:!b.enabledWhen};
     if(!flags.visible)return;
-    const invoke=b.command?builtin(b.command):b.page?()=>authored(b.page,back):
+    const invoke=b.command?builtin(b.command):b.page?e=>navigate(b.page,back,e):
       commands.guiAction&&(()=>play(()=>commands.guiAction(id)));
     if(!invoke)return;
     return {name:b.label?pkg.text(b.label):commandName(b.command),enabled:flags.enabled&&(!b.action||commands.canAct()),
-      invoke(){returnTo=back;invoke();}};
+      invoke(e){returnTo=back;invoke(e);}};
   }
   function authored(id,back){
     const p=pages[id],here=()=>authored(id,back),top=id==='home'||id==='pause';
@@ -213,8 +224,9 @@ export function populateMenu(container, pkg, label, commands) {
     for(const key of p.buttons){
       const def=binding(key,here);if(!def)continue;
       const el=decorate(add(def.name,def.invoke,key),key,buttons[key],commands.icon);el.disabled=!def.enabled;
+      if(opensDrawer(buttons[key].page)){el.setAttribute('aria-haspopup','dialog');el.setAttribute('aria-expanded','false');}
     }
-    if(!top)backButton(back);
+    if(!top&&id!==entryPage)backButton(back);
     first();
   }
   const homeTitle=()=>pkg.game.title?pkg.text(pkg.game.title):label('title');
@@ -228,9 +240,9 @@ export function populateMenu(container, pkg, label, commands) {
     }
     first();
   }
-  root();
+  if(entryPage)authored(entryPage,closeDrawer);else root();
   function homeKey(e){if(e.key==='Escape'&&!pending&&screen!=='root'){e.preventDefault();goBack();}}
-  if(!commands.resume)container.addEventListener('keydown',homeKey);
+  if(homeCard)container.addEventListener('keydown',homeKey);
   return {
     openButton(id){
       const def=binding(id,root);if(!def?.enabled)return false;def.invoke();return true;
@@ -238,6 +250,6 @@ export function populateMenu(container, pkg, label, commands) {
     chapters:()=>run(chapters),
     next:ref=>select(ref,label('next.chapter')),
     back() { if (pending)return; if (screen!=='root') goBack(); else commands.resume?.(); },
-    dispose() {live=false;container.removeEventListener('keydown',homeKey);}
+    dispose() {live=false;drawer?.dispose();container.removeEventListener('keydown',homeKey);}
   };
 }
