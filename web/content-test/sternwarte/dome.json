@@ -1,0 +1,13 @@
+{
+  "kind":"scene","id":"dome","location":"location:dome","title":"scene.dome","onEnter":{"first":"event:welcome"},
+  "walker":{"asset":"asset:walker","start":[155,336],"bounds":[50,285,800,80],"speed":320,"width":44,"height":69},
+  "objects":[
+    {"id":"ida","x":258,"y":296,"width":64,"height":100,"label":"action.ida","asset":"asset:walker","approach":{"point":[216,331],"reach":14},"action":{"type":"core:dialogue","params":{"dialogue":"dialogue:astronomer"}}},
+    {"id":"journal","entity":"entity:log","x":373,"y":289},
+    {"id":"machine","x":593,"y":308,"width":117,"height":114,"label":"action.machine","asset":"asset:projector","approach":{"point":[543,339],"reach":22},
+      "action":{"type":"core:solve","params":{"puzzle":"puzzle:projection"}},
+      "verbs":{"look":{"label":"verb.look","action":{"type":"core:feedback","params":{"text":"note.look"}}},
+        "insert":{"label":"verb.insert","using":"slide","action":{"type":"core:run-event","params":{"event":"event:insert"}}}}},
+    {"id":"lab","x":807,"y":315,"width":77,"height":115,"asset":"asset:door","label":"action.lab","action":{"type":"core:transition","params":{"scene":"scene:lab"}}}
+  ]
+}

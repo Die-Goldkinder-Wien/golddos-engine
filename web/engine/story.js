@@ -1,7 +1,7 @@
 import { requireThat } from './diagnostics.js';
 
 /** One scene-owned invocation. Event transactions span nested steps and user/presentation waits. */
-export async function playAction(first, { state, library, text, record, changed, signal, ask, focus, feedback, stageScene, chapter, scene, wait, delay, present, openView }) {
+export async function playAction(first, { state, library, text, record, changed, signal, ask, focus, feedback, stageScene, chapter, scene, wait, delay, present, openView, atomic=false }) {
   let destination;
   const reactions=[];
   const check = () => signal.throwIfAborted();
@@ -46,12 +46,14 @@ export async function playAction(first, { state, library, text, record, changed,
   }
   async function dialogue(ref, frame) {
     const doc = library.get(ref);
-    let current = doc.entry;
+    let current = doc.entries?.find(e=>(frame?.tx??state).allows(e.when))?.to??doc.entry;
     record('dialogue.started',ref);
     try {
       while (current && !destination) {
         await checkpoint();
         const node = doc.nodes[current];
+        await steps(node.before,frame);
+        if(destination)break;
         const options = node.choices?.filter(c => (frame?.tx ?? state).allows(c.when)) ?? [];
         const choiceId = await ask({ ref, node:current, speakerRef:node.speaker, speaker:text(library.get(node.speaker).name), text:text(node.text),
           choices:options.map(c=>({id:c.id,label:text(c.label)})) });
@@ -59,16 +61,21 @@ export async function playAction(first, { state, library, text, record, changed,
         const choice = options.find(c=>c.id === choiceId);
         requireThat(node.choices ? !!choice : choiceId === null, 'DIALOGUE.CHOICE', 'Unavailable dialogue response.');
         if (choice) { record('dialogue.choice',`${ref}/${current}/${choice.id}`); await steps(choice.steps, frame); }
+        if(atomic)frame.tx.remember(`${ref}/${current}`);
+        if(!destination)await steps(node.after,frame);
         current = choice ? choice.next : node.next;
       }
       if (destination) { record('dialogue.cancelled',ref); return; }
       await steps(doc.onComplete, frame); await checkpoint();
+      if(atomic)frame.tx.remember(ref);
       record('dialogue.completed',ref);
     } catch (error) { record(signal.aborted ? 'dialogue.cancelled' : 'dialogue.failed', ref); throw error; }
   }
   async function interactiveView(ref,frame) {
     const doc=library.get(ref);
-    let id=doc.entry;
+    const read=frame?.tx??state;
+    let id=doc.entries?.find(e=>read.allows(e.when))?.to??
+      ((doc.restore==='last'&&read.lastPage(ref))||doc.entry);
     record('view.opened',ref);
     try {
       while(id && !destination){
@@ -80,6 +87,7 @@ export async function playAction(first, { state, library, text, record, changed,
         const choice=choices.find(c=>c.id===response);
         requireThat(choices.length?!!choice:response===null,'VIEW.CHOICE','Unavailable view control.');
         if(choice){record('view.choice',`${ref}/${id}/${choice.id}`);await steps(choice.steps,frame);}
+        if(doc.restore==='last')frame.tx.page(ref,id);
         id=choice?.next;
       }
       record(destination?'view.exited':'view.completed',ref);
@@ -110,6 +118,14 @@ export async function playAction(first, { state, library, text, record, changed,
       case 'core:animate': case 'core:effect': case 'core:sound': case 'core:focus': return cue(type,p,signal);
       case 'core:feedback': feedback(text(p.text)); break;
       case 'core:delay': await delay(p.ms,signal);await checkpoint();break;
+      case 'core:give':case 'core:take':case 'core:transfer':case 'core:item-state':
+        frame.tx.item(type,p);frame.done.push(['inventory.changed',p.slot]);break;
+      case 'core:solve':{
+        const doc=library.get(p.puzzle);
+        if(frame.tx.hasRun(p.puzzle))return 'skipped';
+        if(!frame.tx.allows(doc.when)){feedback(text(doc.incomplete));return 'incomplete';}
+        frame.tx.remember(p.puzzle);await steps(doc.success,frame);frame.done.push(['puzzle.completed',p.puzzle]);break;
+      }
       case 'core:transition': destination = await stageScene(p.scene,p.entry); check(); break;
       case 'core:achieve': {
         const tx=frame?.tx??state.begin();if(!tx.achieve(p.objective))return 'skipped';
@@ -128,7 +144,9 @@ export async function playAction(first, { state, library, text, record, changed,
     }
   }
   try {
-    const outcome = await action(first) ?? 'completed';
+    const frame=atomic?{tx:state.begin(),done:[]}:undefined;
+    const outcome = await action(first,frame) ?? 'completed';
+    if(frame){await checkpoint();commit(frame.tx,first.params.event??first.type);for(const [type,ref] of frame.done)record(type,ref);}
     while(!destination && reactions.length){await checkpoint();await event(reactions.shift());}
     await checkpoint();return { destination, outcome };
   }

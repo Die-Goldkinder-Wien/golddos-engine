@@ -1,17 +1,22 @@
 import { requireThat } from './diagnostics.js';
 import { matches } from './conditions.js';
+import { inventoryRules } from './inventory.js';
 
 /** One chapter in one play context. Profile values are never written to earned records. */
-export function createState(chapter, profile) {
+export function createState(chapter, profile, itemDefs) {
   const defaults = { ...chapter.flags }, supplied = { ...profile.flags };
   const goals=chapter.objectives??{}, provided=profile.suppliedObjectives??[];
+  const inventory=inventoryRules(chapter.inventory,itemDefs);
   let earned = { flags: {}, once: [], completed: false }, sequence = 0, scene, epoch=0;
+  if(chapter.inventory)earned.items=inventory.initial(profile);
   let achieved=[], locals=new Map();
   const effective = () => ({ ...defaults, ...supplied, ...earned.flags });
   function allows(condition,data,done,values,includeProfile=true) {
     return matches(condition,{
       flag:key=>Object.hasOwn(data.flags,key)?data.flags[key]:includeProfile && Object.hasOwn(supplied,key)?supplied[key]:defaults[key],
       local:key=>values&&Object.hasOwn(values,key)?values[key]:undefined,
+      item:p=>inventory.has(data.items??[],p,!includeProfile),
+      marked:id=>data.once.includes(id),
       objective:id=>done.includes(id)||(includeProfile&&provided.includes(id))
     });
   }
@@ -34,6 +39,13 @@ export function createState(chapter, profile) {
       allows(when) { return allows(when,draft,done,values); },
       hasRun(ref) { return draft.once.includes(ref); },
       mark(ref) { if (!draft.once.includes(ref)) { draft.once.push(ref); dirty = true; } },
+      remember(ref){if(!draft.once.includes(ref)){draft.once.push(ref);dirty=true;progress=true;}},
+      item(op,p){
+        // Validate on a private candidate: even callers catching a failed transfer see an intact draft.
+        const bag=structuredClone(draft.items??[]);inventory.apply(bag,op,p);draft.items=bag;dirty=true;progress=true;
+      },
+      page(ref,id){draft.pages??={};draft.pages[ref]=id;dirty=true;},
+      lastPage:ref=>draft.pages?.[ref],
       set({key, value}) {
         requireThat(Object.hasOwn(defaults,key) && typeof value === 'boolean', 'STATE.OPERATION', 'Invalid chapter flag operation.');
         if(draft.flags[key]!==value)progress=true;
@@ -73,6 +85,8 @@ export function createState(chapter, profile) {
     begin,enterScene,
     allows(when) { return allows(when,earned,achieved,locals.get(scene?.id)); },
     hasRun(ref) { return earned.once.includes(ref); },
+    lastPage:ref=>earned.pages?.[ref],
+    items:()=>inventory.list(earned.items??[]),
     objectives(){return Object.entries(goals).map(([id,g])=>({id,label:g.label,optional:!!g.optional,
       earned:achieved.includes(id),supplied:provided.includes(id)}));},
     get completed(){return earned.completed;},

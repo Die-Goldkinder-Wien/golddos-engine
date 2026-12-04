@@ -1,0 +1,1 @@
+{"kind":"event","id":"insert","once":true,"steps":[{"type":"core:transfer","params":{"slot":"slide","to":"projector"}},{"type":"core:item-state","params":{"slot":"slide","owner":"projector","state":"seated"}},{"type":"core:feedback","params":{"text":"note.insert"}}]}

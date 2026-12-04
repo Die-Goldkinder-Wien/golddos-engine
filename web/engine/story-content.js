@@ -5,22 +5,39 @@ function* topCalls(doc) {
   function* steps(list, path) {
     for (const [i, step] of (list ?? []).entries()) {
       if (step.when) yield [step.when, 'condition', `${path}/${i}/when`];
-      yield [step, ['core:set-flag','core:set-local'].includes(step.type) ? 'effect' : 'action', `${path}/${i}`];
+      yield [step, ['core:set-flag','core:set-local','core:give','core:take','core:transfer','core:item-state'].includes(step.type) ? 'effect' : 'action', `${path}/${i}`];
     }
   }
   if (doc.kind === 'chapter') {
     if(doc.completion?.when) yield [doc.completion.when,'condition','/completion/when'];
-  } else if (doc.kind === 'scene') {
-    for (const [i, obj] of doc.objects.entries()) {
-      if (obj.when) yield [obj.when, 'condition', `/objects/${i}/when`];
-      if (obj.visibleWhen) yield [obj.visibleWhen, 'condition', `/objects/${i}/visibleWhen`];
-      yield [obj.action, 'action', `/objects/${i}/action`];
+    for(const [i,r] of (doc.inventory?.recipes??[]).entries()){
+      if(r.when)yield [r.when,'condition',`/inventory/recipes/${i}/when`];
+      yield [r.action,'action',`/inventory/recipes/${i}/action`];
     }
+  } else if (doc.kind === 'scene'||doc.kind==='entity') {
+    const objects=doc.kind==='entity'?[doc.template]:doc.objects;
+    for (const [i, obj] of objects.entries()) {
+      const path=doc.kind==='entity'?'/template':`/objects/${i}`;
+      if (obj.when) yield [obj.when, 'condition', `${path}/when`];
+      if (obj.visibleWhen) yield [obj.visibleWhen, 'condition', `${path}/visibleWhen`];
+      if(obj.action)yield [obj.action, 'action', `${path}/action`];
+      for(const [id,v] of Object.entries(obj.verbs??{})){
+        if(v.when)yield [v.when,'condition',`${path}/verbs/${id}/when`];
+        yield [v.action,'action',`${path}/verbs/${id}/action`];
+      }
+    }
+  } else if(doc.kind==='item'){
+    if(doc.action)yield [doc.action,'action','/action'];
+  } else if(doc.kind==='puzzle'){
+    yield [doc.when,'condition','/when'];yield* steps(doc.success,'/success');
+    for(const [i,h] of (doc.hints??[]).entries())if(h.when)yield [h.when,'condition',`/hints/${i}/when`];
   } else if (doc.kind === 'event') {
     if (doc.effects) for (const [i, e] of doc.effects.entries()) yield [e, 'effect', `/effects/${i}`];
     else yield* steps(doc.steps, '/steps');
   } else if (doc.kind === 'dialogue') {
+    for(const [i,e] of (doc.entries??[]).entries())yield [e.when,'condition',`/entries/${i}/when`];
     for (const [id, node] of Object.entries(doc.nodes)) {
+      yield* steps(node.before,`/nodes/${id}/before`);yield* steps(node.after,`/nodes/${id}/after`);
       for (const [i, choice] of (node.choices ?? []).entries()) {
         const path = `/nodes/${id}/choices/${i}`;
         if (choice.when) yield [choice.when, 'condition', `${path}/when`];
@@ -29,6 +46,7 @@ function* topCalls(doc) {
     }
     yield* steps(doc.onComplete, '/onComplete');
   } else if (doc.kind === 'view') {
+    for(const [i,e] of (doc.entries??[]).entries())yield [e.when,'condition',`/entries/${i}/when`];
     for (const [id,page] of Object.entries(doc.pages)) {
       for (const [i,c] of (page.controls ?? []).entries()) {
         const path=`/pages/${id}/controls/${i}`;
@@ -64,6 +82,7 @@ export function checkDialogue(doc, at, link, text) {
     requireThat(Object.hasOwn(doc.nodes, id), 'REF.MISSING', `Unknown dialogue node ${id}.`, at(path));
   }
   nodeRef(doc.entry, '/entry');
+  for(const [i,e] of (doc.entries??[]).entries())nodeRef(e.to,`/entries/${i}/to`);
   for (const [id, node] of Object.entries(doc.nodes)) {
     const path = `/nodes/${id}`, choices = new Set();
     link(node.speaker, 'speaker', `${path}/speaker`); text(node.text, at(`${path}/text`));
@@ -86,4 +105,10 @@ export function checkDialogue(doc, at, link, text) {
   // Loops are allowed, but every node needs a path to a normal ending.
   for (const id of exits) for (const parent of parents.get(id) ?? []) exits.add(parent);
   for (const id of Object.keys(doc.nodes)) requireThat(exits.has(id), 'DIALOGUE.NO_EXIT', 'No path to dialogue completion.', at(`/nodes/${id}`));
+  const reachable=new Set([doc.entry,...(doc.entries??[]).map(e=>e.to)]);
+  for(const id of reachable){
+    const n=doc.nodes[id];if(n.next)reachable.add(n.next);
+    for(const c of n.choices??[])if(c.next)reachable.add(c.next);
+  }
+  for(const [id,n] of Object.entries(doc.nodes))if(n.mandatory)requireThat(reachable.has(id),'DIALOGUE.UNREACHABLE','Mandatory dialogue node is unreachable.',at(`/nodes/${id}`));
 }

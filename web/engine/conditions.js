@@ -9,6 +9,9 @@ export function matches(condition, read) {
     case 'core:all': return p.conditions.every(c=>matches(c,read));
     case 'core:any': return p.conditions.some(c=>matches(c,read));
     case 'core:not': return !matches(p.condition,read);
+    case 'core:item':return read.item(p);
+    case 'core:visited':return read.marked(p.node?`${p.dialogue}/${p.node}`:p.dialogue)===p.value;
+    case 'core:solved':return read.marked(p.puzzle);
     default: return false;
   }
 }

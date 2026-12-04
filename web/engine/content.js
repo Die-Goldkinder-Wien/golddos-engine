@@ -4,6 +4,7 @@ import { parseDocument } from './json.js';
 import { calls, checkDialogue } from './story-content.js';
 import { checkGlb } from './glb.js';
 import { collectRequirements } from './asset-requirements.js';
+import { inventoryRules } from './inventory.js';
 
 const PATH = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/;
 const kinds = ['game', 'chapter', 'scene', 'profile', 'location', 'event'];
@@ -55,9 +56,10 @@ export async function openPackage(root, options = {}) {
     requireThat(ref.split(':')[0] === expected, 'REF.TYPE', `Expected ${expected}, found ${ref}.`, source);
     requireThat(own(definitions, ref), 'REF.MISSING', `Unknown ${ref}.`, source);
   }
+  const minor=contracts.catalogue.engineApi.minor;
   for (const ref of Object.keys(definitions)) {
-    const allowed = manifest.schemaSet === '1.0.0' ? kinds : [...kinds, 'speaker', 'dialogue',
-      ...(['1.3.0','1.4.0'].includes(manifest.schemaSet) ? ['animation','view'] : [])];
+    const allowed=[...kinds,...(minor>=1?['speaker','dialogue']:[]),...(minor>=3?['animation','view']:[]),
+      ...(minor>=5?['entity','item','puzzle']:[])];
     requireThat(allowed.includes(ref.split(':')[0]), 'SCHEMA.KIND', `Unsupported definition ${ref}.`, where('manifest.json', null, `/definitions/${ptr(ref)}`));
   }
   reference(manifest.entryGame, 'game', where('manifest.json', null, '/entryGame'));
@@ -122,6 +124,7 @@ export async function openPackage(root, options = {}) {
     return assets.get(ref);
   }
   const loaded = new Map();
+  const inventories=new Map();
   function checkCall(call, role, source) {
     contracts.checkCall(call, role, source);
     requireThat(own(manifest.requires.capabilities, call.type), 'CAPABILITY.UNDECLARED', `Declare ${call.type} in the manifest.`, source);
@@ -131,6 +134,15 @@ export async function openPackage(root, options = {}) {
     if (doc.kind === 'game' || doc.kind === 'chapter') {
       if (doc.title) text(doc.title,at(ref,'/title'));
       if(doc.kind==='chapter'){
+        for(const [id,item] of Object.entries(doc.inventory?.slots??{}))link(item,'item',`/inventory/slots/${id}`);
+        if(doc.inventory){
+          const inv=doc.inventory;requireThat(own(inv.owners,inv.player),'ITEM.OWNER','Unknown player inventory owner.',at(ref,'/inventory/player'));
+          for(const [i,r] of (inv.recipes??[]).entries()){
+            for(const k of ['a','b'])requireThat(own(inv.slots,r[k]),'ITEM.SLOT','Unknown ingredient slot.',at(ref,`/inventory/recipes/${i}/${k}`));
+            text(r.label,at(ref,`/inventory/recipes/${i}/label`));
+          }
+        }
+        (doc.puzzles??[]).forEach((p,i)=>link(p,'puzzle',`/puzzles/${i}`));
         for(const [id,goal] of Object.entries(doc.objectives??{})) text(goal.label,at(ref,`/objectives/${id}/label`));
         for(const [id,key] of Object.entries(doc.completion?.rewards??{})) text(key,at(ref,`/completion/rewards/${id}`));
         if(doc.completion?.nextChapter) link(doc.completion.nextChapter,'chapter','/completion/nextChapter');
@@ -155,6 +167,7 @@ export async function openPackage(root, options = {}) {
       });
     } else if (doc.kind === 'scene') {
       link(doc.location, 'location', '/location');
+      if(doc.walker)assetRef(doc.walker.asset,at(ref,'/walker/asset'));
       text(doc.title, at(ref, '/title'));
       const ids = new Set();
       doc.objects.forEach((obj, i) => {
@@ -162,6 +175,8 @@ export async function openPackage(root, options = {}) {
         requireThat(!ids.has(obj.id), 'ID.DUPLICATE', `Duplicate instance ${obj.id}.`, at(ref, `${path}/id`));
         ids.add(obj.id);
         assetRef(obj.asset, at(ref, `${path}/asset`)); text(obj.label, at(ref, `${path}/label`));
+        if(obj.unavailable)text(obj.unavailable,at(ref,`${path}/unavailable`));
+        for(const [id,v] of Object.entries(obj.verbs??{}))text(v.label,at(ref,`${path}/verbs/${id}/label`));
         if (obj.model) assetRef(obj.model.asset,at(ref,`${path}/model/asset`),'model');
         if (obj.sprite) {
           requireThat(!obj.model,'RENDER.CONFLICT','Choose either a sprite or a model for an instance.',at(ref,path));
@@ -183,6 +198,7 @@ export async function openPackage(root, options = {}) {
       });
     } else if (doc.kind==='view') {
       requireThat(own(doc.pages,doc.entry),'REF.MISSING','Unknown view entry page.',at(ref,'/entry'));
+      for(const [i,e] of (doc.entries??[]).entries())requireThat(own(doc.pages,e.to),'REF.MISSING','Unknown conditional view entry.',at(ref,`/entries/${i}/to`));
       text(doc.title,at(ref,'/title'));
       for (const [id,page] of Object.entries(doc.pages)) {
         const path=`/pages/${id}`, ids=new Set();
@@ -196,6 +212,14 @@ export async function openPackage(root, options = {}) {
           if(c.next)requireThat(own(doc.pages,c.next),'REF.MISSING','Unknown destination page.',at(ref,`${p}/next`));
         });
       }
+    } else if(doc.kind==='item'){
+      for(const k of ['name','description'])text(doc[k],at(ref,`/${k}`));
+    } else if(doc.kind==='puzzle'){
+      for(const k of ['title','incomplete'])text(doc[k],at(ref,`/${k}`));
+      for(const [i,h] of (doc.hints??[]).entries())text(h.text,at(ref,`/hints/${i}/text`));
+    } else if(doc.kind==='entity'){
+      const t=doc.template;assetRef(t.asset,at(ref,'/template/asset'));text(t.label,at(ref,'/template/label'));
+      for(const [id,v] of Object.entries(t.verbs??{}))text(v.label,at(ref,`/template/verbs/${id}/label`));
     } else if (doc.kind === 'speaker') text(doc.name, at(ref, '/name'));
     else if (doc.kind === 'dialogue') {
       checkDialogue(doc, p => at(ref, p), link, text);
@@ -203,7 +227,7 @@ export async function openPackage(root, options = {}) {
     }
     for (const [call, role, path] of calls(doc)) {
       checkCall(call, role, at(ref, path));
-      for (const field of ['event', 'scene', 'dialogue','view']) if (own(call.params, field)) {
+      for (const field of ['event', 'scene', 'dialogue','view','puzzle']) if (own(call.params, field)) {
         link(call.params[field], field, `${path}/params/${field}`);
       }
       if (call.type === 'core:feedback') text(call.params.text, at(ref, `${path}/params/text`));
@@ -221,9 +245,16 @@ export async function openPackage(root, options = {}) {
   async function definition(ref) {
     requireThat(own(definitions, ref), 'REF.MISSING', `Unknown ${ref}.`, where('manifest.json', null, '/definitions'));
     if (!loaded.has(ref)) loaded.set(ref, (async () => {
-      const doc = await read(definitions[ref]), kind = ref.split(':')[0];
+      let doc = await read(definitions[ref]);const kind=ref.split(':')[0];
       contracts.check(kind, doc, at(ref));
       requireThat(`${doc.kind}:${doc.id}` === ref, 'ID.MISMATCH', 'Definition identity differs from its manifest key.', at(ref, '/id'));
+      if(kind==='scene' && doc.objects.some(o=>o.entity)){
+        doc={...doc,objects:await Promise.all(doc.objects.map(async(o,i)=>{
+          if(!o.entity)return o;
+          reference(o.entity,'entity',at(ref,`/objects/${i}/entity`));
+          const {template}=await definition(o.entity);return {...template,...o};
+        }))};
+      }
       links(doc, ref);
       return freezeJSON(doc);
     })().catch(error => { loaded.delete(ref); throw error; }));
@@ -236,13 +267,24 @@ export async function openPackage(root, options = {}) {
     if(['core:flag','core:set-flag'].includes(call.type))flag(chapter,call.params.key,source('/key'));
     if(['core:local','core:set-local'].includes(call.type))requireThat(scene && own(scene.locals??{},call.params.key),'SCENE.LOCAL','Undeclared scene-local flag.',source('/key'));
     if(['core:objective','core:achieve'].includes(call.type))goal(chapter,call.params.objective,source('/objective'));
+    if(['core:item','core:give','core:take','core:transfer','core:item-state'].includes(call.type)){
+      const inv=inventories.get(chapter.id);
+      requireThat(inv,'ITEM.SLOT','This chapter does not declare inventory slots.',source('/slot'));
+      inv.rules.check(call.params,source(''));
+    }
+    if(call.params.puzzle)requireThat(chapter.puzzles?.includes(call.params.puzzle),'REF.MEMBERSHIP','Puzzle is not in this chapter.',source('/puzzle'));
   }
   function entrance(scene,id,source){if(id)requireThat(own(scene.entries??{},id),'ENTRY.POINT',`Unknown scene entry ${id}.`,source);}
   async function entry(chapterRef = game.entryChapter, profileRef, selectedScene) {
     requireThat(game.chapters.includes(chapterRef), 'ENTRY.CHAPTER', 'Chapter is not registered by the game.');
     const chapter = await definition(chapterRef);
+    if(chapter.inventory && !inventories.has(chapter.id)){
+      const items=new Map(await Promise.all([...new Set(Object.values(chapter.inventory.slots))].map(async ref=>[ref,await definition(ref)])));
+      inventories.set(chapter.id,{items,rules:inventoryRules(chapter.inventory,items)});
+    }
+    const inv=inventories.get(chapter.id);
     if(chapter.completion?.nextChapter)requireThat(game.chapters.includes(chapter.completion.nextChapter),'REF.MEMBERSHIP','Next chapter is not registered by the game.',at(chapterRef,'/completion/nextChapter'));
-    for(const [call,,p] of calls(chapter))stateRefs(chapter,null,call,s=>at(chapterRef,`${p}/params${s}`));
+    for(const [call,,p] of calls(chapter))if(p.startsWith('/completion/'))stateRefs(chapter,null,call,s=>at(chapterRef,`${p}/params${s}`));
     profileRef ??= chapter.entryProfile;
     requireThat(chapter.profiles.includes(profileRef), 'ENTRY.PROFILE', 'Profile is not registered by the chapter.', at(chapterRef, '/profiles'));
     const profile = await definition(profileRef);
@@ -252,7 +294,11 @@ export async function openPackage(root, options = {}) {
     Object.keys(profile.flags).forEach(key => flag(chapter, key, at(profileRef, `/flags/${ptr(key)}`)));
     (profile.suppliedObjectives??[]).forEach((id,i)=>goal(chapter,id,at(profileRef,`/suppliedObjectives/${i}`)));
     if(profile.entry)entrance(await definition(profile.scene),profile.entry,at(profileRef,'/entry'));
-    return { chapter, profile };
+    for(const [i,p] of (profile.items??[]).entries()){
+      requireThat(inv,'ITEM.SLOT','Profile supplies an item to a chapter without inventory.',at(profileRef,`/items/${i}`));inv.rules.check(p,at(profileRef,`/items/${i}`));
+    }
+    if(inv)inv.rules.initial(profile);
+    return { chapter, profile,itemDefs:inv?.items };
   }
   async function prepareScene(chapter, sceneRef, {preflight=false,entryPoint}={}) {
     requireThat(chapter.scenes.includes(sceneRef), 'REF.MEMBERSHIP', `Scene ${sceneRef} is outside this chapter.`);
@@ -266,6 +312,17 @@ export async function openPackage(root, options = {}) {
       return own(point.positions,o.id)?{...o,x:point.positions[o.id][0],y:point.positions[o.id][1]}:o;
     })}:original;
     const library = new Map(), visiting = new Set(), ids=new Set([location.background]);
+    if(scene.walker){
+      ids.add(scene.walker.asset);const [x,y,w,h]=scene.walker.bounds;
+      requireThat(x>=0&&y>=0&&x+w<=location.width&&y+h<=location.height,'WALK.BOUNDS','Walkable rectangle is outside the location.',at(sceneRef,'/walker/bounds'));
+    }
+    function walkPoint(point,path){
+      if(!point)return;
+      requireThat(scene.walker,'WALK.ACTOR','An approach requires a scene walker.',at(sceneRef,path));
+      const [x,y,w,h]=scene.walker.bounds;
+      requireThat(point[0]>=x&&point[0]<=x+w&&point[1]>=y&&point[1]<=y+h,'WALK.BOUNDS','Position is outside the walkable area.',at(sceneRef,path));
+    }
+    walkPoint(scene.walker?.start,'/walker/start');
     async function clip(ref) {
       if(library.has(ref))return;
       const doc=await definition(ref);
@@ -275,7 +332,9 @@ export async function openPackage(root, options = {}) {
     for(const layer of location.layers ?? []) {
       ids.add(layer.asset); if(layer.animation)await clip(layer.animation);
     }
-    for(const obj of scene.objects) {
+    for(const [i,obj] of scene.objects.entries()) {
+      walkPoint(obj.approach?.point,`/objects/${i}/approach/point`);
+      for(const [id,v] of Object.entries(obj.verbs??{}))if(v.using)requireThat(own(chapter.inventory?.slots??{},v.using),'ITEM.SLOT','Unknown required item.',at(sceneRef,`/objects/${i}/verbs/${id}/using`));
       ids.add(obj.asset); if(obj.model)ids.add(obj.model.asset);
       if(obj.sprite) {
         for(const ref of Object.values(obj.sprite.states))await clip(ref);
@@ -309,7 +368,8 @@ export async function openPackage(root, options = {}) {
           if(call.type==='core:animate') requireThat(obj.sprite && own(obj.sprite.states,p.state),'SPRITE.STATE','Unknown target animation state.',at(ref,`${path}/params/state`));
         }
         if(call.type==='core:sound')ids.add(p.asset);
-        const child = p.event ?? p.dialogue ?? p.view;
+        if(call.type==='core:visited' && p.node)requireThat(own((await definition(p.dialogue)).nodes,p.node),'REF.MISSING','Unknown node in history condition.',at(ref,`${path}/params/node`));
+        const child = call.type==='core:visited'||call.type==='core:solved' ? null : p.event ?? p.dialogue ?? p.view ?? p.puzzle;
         if (child) {
           requireThat(!visiting.has(child), 'SEQUENCE.CYCLE', 'Recursive action invocation.', at(ref, path));
           await prepare(child, await definition(child));
@@ -318,6 +378,12 @@ export async function openPackage(root, options = {}) {
       visiting.delete(ref); library.set(ref, doc);
     }
     await prepare(sceneRef, scene);
+    if(chapter.inventory){
+      // Recipes and item actions also use the shared scene-owned sequence executor.
+      for(const ref of new Set(Object.values(chapter.inventory.slots)))await prepare(ref,await definition(ref));
+      await prepare(`chapter:${chapter.id}`,chapter);
+    }
+    for(const ref of chapter.puzzles??[])await prepare(ref,await definition(ref));
     const media = new Map();
     await Promise.all([...ids].map(async id=>{
       try{media.set(id,await resolveAsset(id));}

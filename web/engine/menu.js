@@ -24,8 +24,8 @@ export function button(text, invoke) {
 /** Reused by the title screen and the scene-owned pause dialog. All navigation goes through the Engine. */
 export function populateMenu(container, pkg, label, commands) {
   const h=document.createElement(commands.resume?'h2':'h1'), list=document.createElement('div'), info=document.createElement('p');
-  const modern=pkg.manifest.schemaSet==='1.4.0';
-  const items=pkg.game.hud?.menu?.items ?? (modern?['objectives','chapters','restart','fullscreen']:['chapters','restart','fullscreen']);
+  const minor=pkg.contracts.catalogue.engineApi.minor, modern=minor>=4;
+  const items=pkg.game.hud?.menu?.items ?? [...(minor>=5?['inventory','hints']:[]),...(modern?['objectives']:[]),'chapters','restart','fullscreen'];
   list.className='menu-items'; info.setAttribute('role','alert'); container.replaceChildren(h,list,info);
   let pending=false,live=true,screen,goBack;
   const add=(name,action)=>{const b=button(name,action);list.append(b);return b;};
@@ -82,6 +82,43 @@ export function populateMenu(container, pkg, label, commands) {
     for(const r of data.rewards){const li=document.createElement('li');li.textContent=`${label('reward')}: ${pkg.text(r.label)}`;dl.append(li);}
     list.append(dl);add(label('back'),root);first();
   }
+  function note(value){const p=document.createElement('p');p.textContent=value;list.append(p);return p;}
+  function play(action){
+    if(!commands.canAct())return;
+    commands.resume();
+    Promise.resolve().then(action).catch(error=>commands.report(diagnostic(error)));
+  }
+  function bag(){
+    page(label('inventory'),'inventory');const rows=commands.inventory();
+    if(!rows.length)note(label('bag.empty'));
+    for(const row of rows)add(`${pkg.text(row.name)} × ${row.count}`,()=>item(row));
+    add(label('back'),root);first();
+  }
+  function item(row){
+    page(pkg.text(row.name),'item');goBack=bag;note(pkg.text(row.description));
+    if(row.action)add(label('bag.inspect'),()=>play(()=>commands.use(row.slot,'inspect'))).disabled=!commands.canAct();
+    for(const t of row.targets)add(pkg.text(t.label),()=>play(()=>commands.verb(t.target,t.verb))).disabled=!commands.canAct();
+    if(commands.inventory().length>1 || row.count>1)add(label('bag.combine'),()=>{
+      page(label('bag.combine'),'combine');goBack=()=>item(row);
+      for(const other of commands.inventory().filter(i=>i.slot!==row.slot||i.count>=2)){
+        const recipes=row.recipes.filter(r=>r.slot===other.slot);
+        if(!recipes.length)add(pkg.text(other.name),()=>{info.textContent=label('bag.noMatch');});
+        for(const r of recipes)add(`${pkg.text(other.name)} · ${pkg.text(r.label)}`,()=>play(()=>commands.use(row.slot,r.n))).disabled=!commands.canAct();
+      }
+      add(label('back'),goBack);first();
+    });
+    add(label('back'),bag);first();
+  }
+  function hintList(){
+    page(label('hints'),'hints');
+    for(const p of commands.hints())add(pkg.text(p.title),()=>{
+      page(pkg.text(p.title),'hint');goBack=hintList;
+      let n=0;const line=note(pkg.text(p.hints[n]));
+      if(p.hints.length>1){const more=add(label('hint.more'),()=>{line.textContent=pkg.text(p.hints[++n]);more.disabled=n===p.hints.length-1;});}
+      add(label('back'),goBack);first();
+    });
+    add(label('back'),root);first();
+  }
   function root() {
     page(commands.resume ? label('paused') : pkg.game.title ? pkg.text(pkg.game.title) : label('title'),'root');
     if (commands.resume) add(label('resume'),commands.resume);
@@ -91,9 +128,20 @@ export function populateMenu(container, pkg, label, commands) {
       for (const a of commands.actions) add(a.label,a.invoke).disabled=!a.enabled;
       add(label('back'),root);first();
     });
+    if(minor>=5 && commands.targets){
+      const ts=commands.targets().filter(t=>t.visible&&t.verbs.some(v=>!v.using));
+      if(ts.length)add(label('context.actions'),()=>{
+        page(label('context.actions'),'verbs');
+        for(const t of ts)for(const v of t.verbs.filter(v=>!v.using))
+          add(pkg.text(v.label),()=>play(()=>commands.verb(t.id,v.id))).disabled=!t.enabled||!v.enabled||!commands.canAct();
+        add(label('back'),root);first();
+      });
+    }
     for (const id of items) {
       if(id==='chapters') add(label(id),()=>run(chapters));
       if(id==='objectives' && commands.progress && (commands.progress().objectives.length||commands.progress().rewards.length))add(label(id),objectives);
+      if(id==='inventory' && commands.inventory)add(label(id),bag);
+      if(id==='hints' && commands.hints?.().length)add(label(id),hintList);
       if(id==='restart' && commands.restart) add(label(id),()=>{
         if(modern && commands.progress().status==='completed')
           confirm(label('replay'),commands.restart,{notice:'replay.notice',accept:'replay'});

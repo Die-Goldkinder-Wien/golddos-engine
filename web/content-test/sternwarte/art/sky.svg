@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420">
+ <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#121c39"/><stop offset="1" stop-color="#55738a"/></linearGradient>
+ <pattern id="stars" width="113" height="83" patternUnits="userSpaceOnUse"><g fill="#e2dbbd"><circle cx="7" cy="21" r="1"/><circle cx="73" cy="60" r="1.7"/><circle cx="32" cy="47" r=".7"/></g></pattern></defs>
+ <path d="M0 0h900v420H0z" fill="url(#sky)"/><path d="M0 0h900v250H0z" fill="url(#stars)"/>
+ <g fill="none" stroke="#30455b" stroke-width="11"><path d="M-50 281Q70-22 420-40M125 262Q207 54 427-44m102 0Q716 70 782 262M569-40q290 64 389 320M0 168q412 105 900 0"/></g>
+ <path d="M0 250h900v170H0z" fill="#424c5c"/><path d="M0 266h900v17H0z" fill="#293d4d"/>
+ <path d="M0 332h900m-900 39h900m-815 49 150-135m66 135 66-135m161 135-50-135m268 135L620 285" fill="none" stroke="#596474"/>
+ <path d="m295 268 250-4 38 24H284z" fill="#c69e75"/><path d="M290 288h282v13H290zm9 10h10v32h-10zm247-2h10v34h-10z" fill="#765e51"/>
+</svg>

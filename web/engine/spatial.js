@@ -18,17 +18,27 @@ function inside(points, x, y) {
   return hit;
 }
 
-export function hit(obj, worldX, worldY) {
+export function hit(obj, worldX, worldY, tolerance=0) {
   const [u, v] = obj.anchor ?? [0.5, 1], angle = -(obj.rotation ?? 0) * Math.PI / 180;
   const dx = worldX - obj.x, dy = worldY - obj.y, s = obj.scale ?? 1;
   const x = (dx * Math.cos(angle) - dy * Math.sin(angle)) / s + u * obj.width;
   const y = (dx * Math.sin(angle) + dy * Math.cos(angle)) / s + v * obj.height;
   const r = obj.region ?? { x: 0, y: 0, width: obj.width, height: obj.height };
-  return r.polygon ? inside(r.polygon, x, y) : x >= r.x && x <= r.x+r.width && y >= r.y && y <= r.y+r.height;
+  const pad=tolerance/s;
+  if(!r.polygon)return x>=r.x-pad && x<=r.x+r.width+pad && y>=r.y-pad && y<=r.y+r.height+pad;
+  if(inside(r.polygon,x,y))return true;
+  if(!pad)return false;
+  return r.polygon.some(([a,b],i)=>{
+    const [c,d]=r.polygon[(i+1)%r.polygon.length],dx=c-a,dy=d-b,len=dx*dx+dy*dy;
+    const t=len?Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/len)):0;
+    return Math.hypot(x-a-dx*t,y-b-dy*t)<=pad;
+  });
 }
 
-export function pick(objects, enabled, cam, x, y) {
+export function pick(objects, enabled, cam, x, y, padding=0) {
   const wx = (x - cam.pad) / cam.scale + cam.left, wy = y / cam.scale;
-  return objects.filter(o => enabled.includes(o.id) && hit(o, wx, wy))
-    .sort((a, b) => (b.hitPriority ?? 0) - (a.hitPriority ?? 0) || drawOrder(b, a))[0]?.id;
+  const rank=(a,b)=>(b.hitPriority??0)-(a.hitPriority??0)||drawOrder(b,a);
+  const eligible=objects.filter(o=>enabled.includes(o.id));
+  return eligible.filter(o=>hit(o,wx,wy)).sort(rank)[0]?.id ??
+    (padding?eligible.filter(o=>hit(o,wx,wy,padding/cam.scale)).sort(rank)[0]?.id:undefined);
 }

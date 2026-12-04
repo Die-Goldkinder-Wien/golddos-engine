@@ -1,0 +1,3 @@
+{"asset:sky":{"category":"image","variants":[{"path":"art/sky.svg"}]},"asset:walker":{"category":"image","variants":[{"path":"art/walker.svg"}]},
+ "asset:log":{"category":"image","variants":[{"path":"art/log.svg"}]},"asset:film":{"category":"image","variants":[{"path":"art/film.svg"}]},
+ "asset:projector":{"category":"image","variants":[{"path":"art/projector.svg"}]},"asset:door":{"category":"image","variants":[{"path":"art/door.svg"}]}}

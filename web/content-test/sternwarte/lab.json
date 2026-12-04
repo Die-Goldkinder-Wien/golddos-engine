@@ -1,0 +1,10 @@
+{
+  "kind":"scene","id":"lab","location":"location:dome","title":"scene.lab",
+  "objects":[
+    {"id":"dome","x":111,"y":315,"width":77,"height":115,"asset":"asset:door","label":"action.dome","action":{"type":"core:transition","params":{"scene":"scene:dome"}}},
+    {"id":"register","entity":"entity:log","x":353,"y":289,"label":"action.register"},
+    {"id":"film","x":530,"y":284,"width":54,"height":38,"asset":"asset:film","label":"action.film",
+      "visibleWhen":{"type":"core:flag","params":{"key":"picked","value":false}},
+      "action":{"type":"core:run-event","params":{"event":"event:collect"}}}
+  ]
+}

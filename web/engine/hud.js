@@ -40,7 +40,7 @@ export function configureHud(panel,title,canvas,controls,status,pkg,label,onErro
       const available=layout.controls==='menu' ? actions() : [];
       returnFocus=document.activeElement; release=commands.suspend();
       menu.showModal();
-      page=populateMenu(menu,pkg,label,{...commands,actions:available.map(a=>({...a,invoke(){resume();a.invoke();}})),resume});
+      page=populateMenu(menu,pkg,label,{...commands,actions:available.map(a=>({...a,invoke(){resume();a.invoke();}})),resume,report:onError});
       if(screen==='chapters')page.chapters();
       if(screen==='next')page.next(nextRef);
     } catch(error) {resume();onError(diagnostic(error));}

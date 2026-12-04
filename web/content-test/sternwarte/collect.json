@@ -1,0 +1,1 @@
+{"kind":"event","id":"collect","once":true,"steps":[{"type":"core:give","params":{"slot":"film"}},{"type":"core:set-flag","params":{"key":"picked","value":true}},{"type":"core:feedback","params":{"text":"note.collect"}}]}

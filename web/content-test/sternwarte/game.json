@@ -1,0 +1,2 @@
+{"kind":"game","id":"sky","title":"game.title","entryChapter":"chapter:observatory","chapters":["chapter:observatory"],
+ "hud":{"surface":"#172b43","text":"#fff5da","accent":"#ffcf77","input":{"touchPadding":14},"menu":{"items":["inventory","hints","objectives","chapters","restart","fullscreen"]}}}

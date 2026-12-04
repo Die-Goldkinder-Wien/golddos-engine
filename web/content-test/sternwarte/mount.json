@@ -1,0 +1,1 @@
+{"kind":"event","id":"mount","once":true,"steps":[{"type":"core:take","params":{"slot":"frame"}},{"type":"core:take","params":{"slot":"film"}},{"type":"core:give","params":{"slot":"slide"}},{"type":"core:feedback","params":{"text":"note.mount"}}]}

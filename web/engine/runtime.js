@@ -4,6 +4,7 @@ import { EngineError, requireThat, diagnostic } from './diagnostics.js';
 import { playAction } from './story.js';
 import { sceneSuspension } from './suspension.js';
 import { chapterJourney } from './journey.js';
+import {targets,pack,guidance} from './interactions.js';
 
 /** Same lifecycle for production, isolated preview and headless tests. */
 export function createEngine({ open = openPackage, presentation, mode = 'production', language } = {}) {
@@ -33,7 +34,7 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
     const objects=ctx.prepared.scene.objects.filter(o=>ctx.state.allows(o.visibleWhen));
     const enabled = objects.filter(o => ctx.state.allows(o.when)).map(o => o.id);
     const paused = !!ctx.gate?.paused;
-    const progression=ctx.pkg.manifest.schemaSet==='1.4.0';
+    const progression=ctx.pkg.contracts.catalogue.engineApi.minor>=4;
     return { enabled, visible:objects.map(o=>o.id), paused, locked: paused || (!!job && ctx === active),
       completed:ctx.state.completed, nextChapter:ctx.chapter.completion?.nextChapter, progression,
       rewards:progression && ctx.state.completed ? rewardLabels(ctx) : [], replay:ctx.attempt.replay };
@@ -51,6 +52,7 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
       const prepared = await pkg.prepareScene(chapter, scene,{entryPoint});
       const prior=attempt.visits.get(scene);
       if(prior && (reason==='resume'||reason==='refresh'||(prepared.scene.restoreCamera&&!entryPoint)))prepared.cameraLeft=prior.cameraLeft??prepared.cameraLeft;
+      if(prior && reason==='resume')prepared.walkPosition=prior.walkPosition;
       const view = await presentation?.prepare(pkg, prepared);
       return {pkg,chapter,profile,scene,state:attempt.state,attempt,prepared,view,reason};
     } catch (error) {
@@ -67,7 +69,7 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
     if(previous){
       phase(previous.scene,'exiting',previous);
       const visit=previous.attempt.visits.get(previous.scene);
-      if(visit)visit.cameraLeft=previous.view?.cameraLeft?.()??previous.prepared.cameraLeft;
+      if(visit){visit.cameraLeft=previous.view?.cameraLeft?.()??previous.prepared.cameraLeft;visit.walkPosition=previous.view?.walkPosition?.();}
     }
     next.state.enterScene(next.prepared.scene,['resume','refresh'].includes(next.reason));
     next.gate = sceneSuspension(paused => {
@@ -77,13 +79,17 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
       next.view?.update(viewState(next));
     });
     const current = () => requireThat(token === generation,'ACTION.STALE','Menu belongs to an inactive scene.');
-    next.view?.show(viewState(next), id => interact(id, token), {
+    next.view?.show(viewState(next), (id,verb) => interact(id, token,verb), {
       suspend: () => { current(); return suspend(); },
       restart: () => { current(); return exclusive(()=>begin(next.pkg, next.attempt.chapter, `profile:${next.profile.id}`,undefined,next.attempt.book,'restart')); },
       select: ref => { current(); return exclusive(()=>begin(next.pkg,ref,undefined,undefined,next.attempt.book,'select')); },
       progress:()=>{current();return progress(next);},
       chapterStatus:ref=>{current();return next.attempt.book.status(ref);},
-      hasCheckpoint:ref=>{current();return !!next.attempt.book.checkpoint(ref);}
+      hasCheckpoint:ref=>{current();return !!next.attempt.book.checkpoint(ref);},
+      targets:()=>{current();return targets(next);},inventory:()=>{current();return pack(next);},
+      hints:()=>{current();return guidance(next);},canAct:()=>!job&&!busy,
+      use:(slot,command)=>{current();return useItem(slot,command);},
+      verb:(id,verb)=>{current();return interact(id,token,verb);}
     });
     if (fresh) trace.length = 0;
     else if (active) record('scene.exited', `scene:${active.prepared.scene.id}`);
@@ -110,12 +116,12 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
     }
   }
   async function begin(pkg, chapterRef=pkg.game.entryChapter, profileRef, scene, book=chapterJourney(), reason='first') {
-    const modern=pkg.manifest.schemaSet==='1.4.0';
+    const modern=pkg.contracts.catalogue.engineApi.minor>=4;
     const saved=modern && reason==='select' ? book.checkpoint(chapterRef):undefined;
-    const { chapter, profile } = await pkg.entry(chapterRef, saved?.profile??profileRef, scene);
+    const { chapter, profile,itemDefs } = await pkg.entry(chapterRef, saved?.profile??profileRef, scene);
     requireThat(mode !== 'production' || chapter.playerAccessible !== false, 'ENTRY.DENIED', 'This chapter is unavailable to players.');
     const replay=modern && book.status(chapterRef)==='completed';
-    const attempt=saved??{chapter:chapterRef,profile:`profile:${profile.id}`,state:createState(chapter,profile),visits:new Map(),book,replay};
+    const attempt=saved??{chapter:chapterRef,profile:`profile:${profile.id}`,state:createState(chapter,profile,itemDefs),visits:new Map(),book,replay};
     const target=saved?.scene??profile.scene;
     const context=saved?'resume':replay?'replay':reason==='select'?'direct':reason;
     activate(await stage(pkg,chapter,profile,target,attempt,context,saved?saved.visits.get(target)?.entry:profile.entry),true);
@@ -146,6 +152,7 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
       requireThat(await pkg.gameplaySignature() === await active.pkg.gameplaySignature(),
         'RESET_REQUIRED', 'Gameplay definitions changed. Reset explicitly to initialise the new revision.');
       prepared.cameraLeft=active.view?.cameraLeft?.()??active.prepared.cameraLeft;
+      prepared.walkPosition=active.view?.walkPosition?.();
       const view = await presentation?.prepare(pkg, prepared);
       activate({ ...active, pkg, chapter, profile, prepared, view,reason:'refresh' });
     });
@@ -157,15 +164,33 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
     requireThat(active && !busy,'ENGINE.BUSY','No available scene to suspend.');
     return active.gate.acquire();
   }
-  async function interact(id, token = generation) {
+  function ready(token=generation){
     requireThat(active && token === generation, 'ACTION.STALE', 'Interaction belongs to an inactive scene.');
     requireThat(!active.gate.paused,'SCENE.SUSPENDED','Resume the scene before interacting.');
     requireThat(!job && !busy, 'ENGINE.BUSY', 'Another operation is in progress.');
+  }
+  async function useItem(slot,command){
+    ready();
+    const item=pack(active).find(i=>i.slot===slot);
+    requireThat(item,'ITEM.MISSING','This item is not in the player inventory.');
+    if(command==='inspect' && item.action)return execute(active,active.prepared.library.get(active.chapter.inventory.slots[slot]).action,0);
+    const recipe=item.recipes.find(r=>r.n===command);
+    requireThat(recipe,'ITEM.COMBINATION','These items do not have an available combination.');
+    return execute(active,active.chapter.inventory.recipes[recipe.n].action,0);
+  }
+  async function interact(id, token = generation, verb) {
+    ready(token);
     const obj = active.prepared.scene.objects.find(o => o.id === id);
     requireThat(obj && active.state.allows(obj.visibleWhen) && active.state.allows(obj.when), 'ACTION.UNAVAILABLE', 'Interaction is unavailable.');
-    return execute(active,obj.action,0);
+    if(verb!==undefined){
+      requireThat(Object.hasOwn(obj.verbs??{},verb),'ACTION.UNAVAILABLE','Unknown contextual action.');
+      const v=obj.verbs[verb];
+      requireThat(active.state.allows(v.when)&&(!v.using||active.state.allows({type:'core:item',params:{slot:v.using}})),'ACTION.UNAVAILABLE','Contextual action is unavailable.');
+      return execute(active,v.action,0,obj);
+    }
+    return execute(active,obj.action,0,obj);
   }
-  async function execute(ctx,action,chain) {
+  async function execute(ctx,action,chain,target) {
     const { prepared, pkg, chapter, profile, state, view,attempt } = ctx;
     const owner = new AbortController(), { signal } = owner;
     const changed = () => {
@@ -214,7 +239,14 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
     job = owner;
     try {
       changed();
+      if(target?.approach){
+        requireThat(view?.approach,'WALK.UNAVAILABLE','Approach requires a movement completion signal.');
+        await view.approach(target.approach,signal);
+        for(let held; (held=ctx.gate.wait(signal));)await held;
+        signal.throwIfAborted();record('actor.arrived',target.id);
+      }
       const {destination,outcome} = await playAction(action, { state, library:prepared.library, text:pkg.text,scene:prepared.scene,
+        atomic:pkg.contracts.catalogue.engineApi.minor>=5,
         record:(type,ref)=>{ if (active === ctx) record(type,ref); }, changed, signal, ask, wait:scope=>ctx.gate.wait(scope), chapter:`chapter:${chapter.id}`,
         delay:(ms,s)=>ctx.gate.delay(ms,s),
         focus:(params,scope)=>{
@@ -231,6 +263,10 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
       return outcome;
     } catch (error) {
       if (signal.aborted) return 'cancelled';
+      if(active===ctx && pkg.contracts.catalogue.engineApi.minor>=5){
+        issues.push({...diagnostic(error),scene:ctx.scene,action:action.type,...(target&&{target:target.id})});
+        if(issues.length>32)issues.shift();
+      }
       throw error;
     } finally { if (job === owner) { job = undefined; changed(); } }
   }
@@ -238,6 +274,7 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
     return { ...status(), state: active?.state.inspect() ?? null, events: structuredClone(trace), dialogue: structuredClone(prompt?.line ?? null),
       view:structuredClone(overlay??null), rendering:active?.view?.rendering?.()??'2d',
       progression:active?progress(active):null, chapters:active?.attempt.book.inspect(active.pkg.game.chapters)??{},
+      ...(active?.pkg.contracts.catalogue.engineApi.minor>=5 && {targets:targets(active),inventory:pack(active),guidance:guidance(active)}),
       entry:active?{reason:active.reason,point:active.prepared.entryPoint??null,visits:active.attempt.visits.get(active.scene).count}:null,
       lifecycle:structuredClone(lifecycle),diagnostics: [...(active?.pkg.diagnostics()??[]),...structuredClone(issues)], enabled: active ? viewState(active).enabled : [], assets: active ? [...active.prepared.media.values()]
         .map(({ id, path, placeholder }) => ({ id, path, placeholder })) : [] };

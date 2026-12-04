@@ -6,6 +6,7 @@ import { sceneMotion } from './motion.js';
 import { sceneModels } from './models.js';
 import { sceneSound } from './sound.js';
 import { inspectionPanel } from './inspection.js';
+import { sceneWalker } from './walker.js';
 
 async function decode(media, pkg) {
   if (media.placeholder) return null;
@@ -27,7 +28,7 @@ export function createPresentation(mount, feedback) {
       screen.append(card);mount.replaceChildren(screen);feedback.textContent='';
       home?.dispose();home=populateMenu(card,pkg,label,{select});
     },
-    async prepare(pkg, { scene, location, media, library, cameraLeft=0 }) {
+    async prepare(pkg, { scene, location, media, library, cameraLeft=0,walkPosition }) {
     const images = new Map(await Promise.all([...media].filter(([,m])=>!m.category||m.category==='image')
       .map(async ([id, item]) => [id, await decode(item, pkg)])));
     for(const doc of library.values())if(doc.kind==='animation')doc.frames.forEach((frame,i)=>{
@@ -61,6 +62,9 @@ export function createPresentation(mount, feedback) {
     function showMessage(){result.textContent=loading?label('loading'):legacyComplete?completionText:message;}
     function report(d){feedback.textContent=`${d.code}: ${d.message}`;}
     const preference=matchMedia('(prefers-reduced-motion: reduce)');
+    const contextual=pkg.contracts.catalogue.engineApi.minor>=5,input=pkg.game.hud?.input??{};
+    const walker=sceneWalker(scene.walker,walkPosition,draw,()=>preference.matches);
+    let hover;
     let simplified=false;
     const motion=sceneMotion({scene,location,library},draw,{reduced:()=>preference.matches,onSimplified(){
       simplified=true;if(!indicator.isConnected)panel.append(indicator);updateMode();
@@ -78,9 +82,10 @@ export function createPresentation(mount, feedback) {
     models=await sceneModels(media,updateMode);
     if(models)panel.append(indicator);
     inspection=inspectionPanel(panel,images,models,label,hud.openMenu);
-    const fire = id => {
+    const fire = (id,verb) => {
       feedback.textContent='';
-      return activate(id).then(() => {
+      if(contextual){message=pkg.text(verb?scene.objects.find(o=>o.id===id).verbs[verb].label:scene.objects.find(o=>o.id===id).label);showMessage();}
+      return activate(id,verb).then(() => {
         if(panel.isConnected && document.activeElement===document.body && !buttons.get(id).disabled)buttons.get(id).focus({preventScroll:true});
       }).catch(error=>report(diagnostic(error)));
     };
@@ -123,8 +128,12 @@ export function createPresentation(mount, feedback) {
         const model=o.model && models?.image(o.model,o.width*dpr*cam.scale,o.height*dpr*cam.scale);
         if(model)ctx.drawImage(model,x,y,o.width,o.height);
         else paint(o.asset,x,y,o.width,o.height,motion.frame(o));
+        if(hover===o.id && !locked && input.highlight!==false){
+          ctx.strokeStyle=pkg.game.hud?.accent??'#ffc766';ctx.lineWidth=2/cam.scale;ctx.strokeRect(x,y,o.width,o.height);
+        }
         motion.paintEffect(ctx,o,x,y);ctx.restore();
       }
+      if(walker){const [x,y]=walker.position(),w=scene.walker;paint(w.asset,x-w.width/2,y-w.height,w.width,w.height);}
     }
     canvas.onpointerdown = e => {
       if (!e.isPrimary || e.button !== 0 || !cam || locked) return;
@@ -132,21 +141,31 @@ export function createPresentation(mount, feedback) {
       canvas.setPointerCapture(e.pointerId);
     };
     canvas.onpointermove = e => {
+      if(contextual && !drag && cam && !locked && e.pointerType!=='touch'){
+        const r=canvas.getBoundingClientRect(),found=pick(objects,enabled,cam,e.clientX-r.left,e.clientY-r.top);
+        if(hover!==found){hover=found;canvas.style.cursor=hover?'pointer':'';canvas.title=hover?pkg.text(objects.find(o=>o.id===hover).label):'';draw();}
+      }
       if (drag?.id !== e.pointerId) return;
       const dx = e.clientX-drag.x;
-      drag.moved ||= Math.hypot(dx,e.clientY-drag.y) > 5;
+      drag.moved ||= Math.hypot(dx,e.clientY-drag.y) > (input.dragThreshold??5);
       if (drag.moved) { left = drag.left - dx/cam.scale; draw(); }
     };
     canvas.onpointerup = e => {
       if (drag?.id !== e.pointerId) return;
-      const tap = !drag.moved && Math.hypot(e.clientX-drag.x, e.clientY-drag.y) <= 5; drag = null;
+      const tap = !drag.moved && Math.hypot(e.clientX-drag.x, e.clientY-drag.y) <= (input.dragThreshold??5); drag = null;
       if (tap) {
         const box = canvas.getBoundingClientRect();
-        const id = pick(objects, enabled, cam, e.clientX-box.left,e.clientY-box.top);
-        if (id) fire(id);
+        const x=e.clientX-box.left,y=e.clientY-box.top,pad=contextual&&e.pointerType==='touch'?(input.touchPadding??10):0;
+        const id=pick(objects,enabled,cam,x,y,pad);
+        if(id)fire(id);
+        else if(contextual){
+          const target=objects.find(o=>o.id===pick(objects,[...visible],cam,x,y,pad));
+          message=target?.unavailable?pkg.text(target.unavailable):label(target?'action.unavailable':'action.empty');showMessage();
+        }
       }
     };
     canvas.onlostpointercapture = canvas.onpointercancel = () => { drag = null; };
+    canvas.onpointerleave=()=>{if(hover){hover=undefined;canvas.title='';canvas.style.cursor='';draw();}};
     const observer = new ResizeObserver(draw);
     function focus({target, durationMs = 180}, signal) {
       signal.throwIfAborted(); drag = null;
@@ -181,7 +200,7 @@ export function createPresentation(mount, feedback) {
     }
     function update(state) {
       enabled = state.enabled; visible=new Set(state.visible); locked = state.locked;
-      if(paused!==state.paused){paused=state.paused;pauseFocus?.();motion.pause(paused);sound.pause(paused);}
+      if(paused!==state.paused){paused=state.paused;pauseFocus?.();motion.pause(paused);sound.pause(paused);walker?.pause(paused);}
       if (locked) drag = null;
       hud.update(state);
       for (const [id,b] of buttons){b.hidden=!visible.has(id);b.disabled=locked || !enabled.includes(id);}
@@ -198,11 +217,12 @@ export function createPresentation(mount, feedback) {
       update, dialogue(line,...args){motion.speaking(line?.speakerRef);hud.dialogue(line,...args);}, focus,
       inspection:inspection.show, animate:motion.animate,effect:motion.effect,sound:sound.play,rendering:()=>simplified?`${models?.status()??'2d'}:simplified`:models?.status()??'2d',
       cameraLeft:()=>left, report,
+      walkPosition:walker?.position,approach:walker?.move,
       loading(value){loading=value;canvas.setAttribute('aria-busy',String(value));showMessage();},
       feedback(value) {message=value;showMessage();},
       dispose() {
         preference.removeEventListener('change',motion.preferences);observer.disconnect();motion.dispose();sound.dispose();
-        inspection.dispose();models?.dispose();hud.dispose();
+        walker?.dispose();inspection.dispose();models?.dispose();hud.dispose();
       }
     };
   } };
