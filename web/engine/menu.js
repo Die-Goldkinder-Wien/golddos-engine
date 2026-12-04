@@ -20,6 +20,7 @@ export function theme(element, config = {}) {
 export function button(text, invoke) {
   const b=document.createElement('button'); b.type='button'; b.textContent=text; b.onclick=invoke; return b;
 }
+export function explanation(label,d){return `${d.code}: ${label(`error.${d.code.toLowerCase()}`)??d.message}`;}
 
 /** Reused by the title screen and the scene-owned pause dialog. All navigation goes through the Engine. */
 export function populateMenu(container, pkg, label, commands) {
@@ -38,7 +39,7 @@ export function populateMenu(container, pkg, label, commands) {
     if (pending || !live) return;
     pending=true;list.inert=true;container.setAttribute('aria-busy','true');info.textContent=label('loading');
     try { await work(); if (live) info.textContent=''; }
-    catch(error) { if(live){const d=diagnostic(error);info.textContent=`${d.code}: ${d.message}`;} }
+    catch(error) { if(live)info.textContent=explanation(label,diagnostic(error)); }
     finally { pending=false;list.inert=false;container.removeAttribute('aria-busy');if(live && !container.contains(document.activeElement)) first(); }
   }
   function confirm(title,action,{notice='discard',accept='confirm',back=root}={}) {
@@ -119,10 +120,49 @@ export function populateMenu(container, pkg, label, commands) {
     });
     add(label('back'),root);first();
   }
+  async function slots(){
+    const records=await commands.slots();if(!live)return;
+    page(label('saves'),'slots');
+    for(const slot of records)add(`${pkg.text(slot.label)} · ${label(slot.occupied?'slot.used':'slot.empty')}`,()=>{
+      const back=()=>run(slots);page(pkg.text(slot.label),'slot');goBack=back;
+      const done=async(work,msg)=>{await work();await slots();if(live)note(label(msg));};
+      if(commands.save){
+        const save=()=>done(()=>commands.save(slot.id,slot.version),'save.done');
+        add(label('save.write'),()=>slot.occupied?confirm(label('save.write'),save,{notice:'save.replace',accept:'save.write',back}):run(save))
+          .disabled=!commands.canAct();
+      }
+      if(slot.occupied){
+        const load=()=>commands.load(slot.id,slot.version);
+        add(label('save.load'),()=>commands.resume?confirm(label('save.load'),load,{notice:'save.restore',accept:'save.load',back}):run(load))
+          .disabled=commands.canAct?.()===false;
+        add(label('save.erase'),()=>confirm(label('save.erase'),()=>done(()=>commands.erase(slot.id,slot.version),'save.deleted'),
+          {notice:'save.remove',accept:'save.erase',back}));
+      }
+      add(label('back'),back);first();
+    });
+    add(label('back'),root);first();
+  }
   function root() {
     page(commands.resume ? label('paused') : pkg.game.title ? pkg.text(pkg.game.title) : label('title'),'root');
     if (commands.resume) add(label('resume'),commands.resume);
     else add(label('start'),()=>run(()=>commands.select(pkg.game.entryChapter)));
+    if(commands.slots)add(label('saves'),()=>run(slots));
+    if(minor>=6 && commands.volume)add(label('audio'),()=>{
+      page(label('audio'),'audio');const l=document.createElement('label'),range=document.createElement('input');
+      l.textContent=label('volume');range.type='range';range.min='0';range.max='100';range.value=Math.round(commands.volume()*100);
+      range.oninput=()=>commands.setVolume(Number(range.value)/100);
+      l.append(range);list.append(l);
+      add(label('mute'),()=>{range.value='0';range.oninput();});
+      add(label('back'),root);range.focus();
+    });
+    if(minor>=6 && commands.language && Object.keys(pkg.manifest.locales.files).length>1)add(label('language'),()=>{
+      page(label('language'),'language');
+      for(const tag of Object.keys(pkg.manifest.locales.files)){
+        const b=add(new Intl.DisplayNames([tag],{type:'language'}).of(tag),()=>run(()=>commands.language(tag)));
+        b.lang=tag;b.disabled=tag===pkg.language||!commands.canTranslate();
+      }
+      add(label('back'),root);first();
+    });
     if (commands.actions?.length) add(label('actions'),()=>{
       page(label('actions'),'actions');
       for (const a of commands.actions) add(a.label,a.invoke).disabled=!a.enabled;

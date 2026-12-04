@@ -2,6 +2,8 @@
 
 A statically deployable browser adventure engine with playable reference packages.
 
+**Combined demo:** *Nachtschicht: Der Weg des Kometen* joins the station, signal workshop, night mail and observatory into one bilingual, five-chapter adventure with local saves. [Build and play it](docs/state-and-release.md#play-or-deploy). [Requirement coverage and acceptance evidence](docs/technical-acceptance.md).
+
 ## Game content and Engine fixtures
 
 | Directory (relative to this checkout) | Owner and purpose |
@@ -51,6 +53,7 @@ The same directory works under a URL prefix. Deployment needs no npm, build, dat
 - [`web/contracts/1.3.0/`](web/contracts/1.3.0/) and [rendering handoff](docs/rendering.md) — sprite states, sound/effect cues, parallel presentation, local GLB models and interactive views.
 - [`web/contracts/1.4.0/`](web/contracts/1.4.0/) and [chapter handoff](docs/chapters.md) — objectives, rewards, entry profiles, re-entry and replay.
 - [`web/contracts/1.5.0/`](web/contracts/1.5.0/) and [interaction handoff](docs/interactions.md) — approach movement, entity instances, contextual verbs, inventory recipes, dialogue history and puzzle guidance.
+- [`web/contracts/1.6.0/`](web/contracts/1.6.0/) and [state / release handoff](docs/state-and-release.md) — typed and shared state, save slots, localised messages, live language switching and versioned static releases.
 - [`docs/m0-contracts.md`](docs/m0-contracts.md) — package entry, validation, supported semantics, expected trace and requirement references.
 - [`docs/preview-v1.md`](docs/preview-v1.md) — same-origin Studio integration, messages, receipts and snapshot publication.
 - [`web/vendor/`](web/vendor/) — pinned, licensed runtime libraries and integrity inventory.
@@ -67,6 +70,8 @@ node tools/serve-fixture.mjs 8000 --workshop
 node tools/serve-fixture.mjs 8000 --probeauftrag
 # Or the inventory adventure:
 node tools/serve-fixture.mjs 8000 --sternwarte
+# Or pair Studio with the five-chapter reference:
+node tools/serve-fixture.mjs 8000 --nightshift
 ```
 
 Open <http://127.0.0.1:8000/gold/dev/> for standalone preview; Studio pairs with a separate tab at that URL using a session fragment. The fixture host binds loopback and provides its own approved origin. For public hosting, serve the runtime and game package without the nested checkout's `.git/` or authoring files.
@@ -86,4 +91,4 @@ Browser tests start and stop their own loopback fixture host. A Linux CI runner 
 
 ## Milestone boundary
 
-Shared runtime code lives under `web/engine/`; the bridge and its schema live under `dev/`. Chapter state is in memory, including inventory and replay records.
+Shared runtime code lives under `web/engine/`; the bridge and its schema live under `dev/`. Games without a `saves` declaration remain session-local; the combined adventure enables IndexedDB checkpoints.

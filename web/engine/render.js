@@ -1,12 +1,13 @@
 import { camera, drawOrder, pick } from './spatial.js';
 import { EngineError, diagnostic } from './diagnostics.js';
 import { configureHud } from './hud.js';
-import { menuLabels, populateMenu, theme } from './menu.js';
+import { menuLabels, populateMenu, theme, explanation } from './menu.js';
 import { sceneMotion } from './motion.js';
 import { sceneModels } from './models.js';
 import { sceneSound } from './sound.js';
 import { inspectionPanel } from './inspection.js';
 import { sceneWalker } from './walker.js';
+import {typeface} from './typeface.js';
 
 async function decode(media, pkg) {
   if (media.placeholder) return null;
@@ -20,13 +21,14 @@ async function decode(media, pkg) {
 
 /** Stage decoded images and detached DOM. Keep the current scene until show(). */
 export function createPresentation(mount, feedback) {
-  let home;
+  let home,homeFont,volume=1;
   return {
-    async mainMenu(pkg,select) {
+    async mainMenu(pkg,select,commands) {
       const label=await menuLabels(pkg), screen=document.createElement('section'),card=document.createElement('section');
       screen.className='home-screen';card.className='home-card';screen.lang=pkg.language; theme(screen,pkg.game.hud);
+      homeFont?.dispose();homeFont=pkg.game.hud?.fontAsset?await typeface(await pkg.resolveAsset(pkg.game.hud.fontAsset)):null;homeFont?.apply(screen);
       screen.append(card);mount.replaceChildren(screen);feedback.textContent='';
-      home?.dispose();home=populateMenu(card,pkg,label,{select});
+      home?.dispose();home=populateMenu(card,pkg,label,{select,...commands});
     },
     async prepare(pkg, { scene, location, media, library, cameraLeft=0,walkPosition }) {
     const images = new Map(await Promise.all([...media].filter(([,m])=>!m.category||m.category==='image')
@@ -50,26 +52,28 @@ export function createPresentation(mount, feedback) {
     canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', title.textContent);
     controls.setAttribute('aria-label', title.textContent); result.setAttribute('role', 'status');
     const label=await menuLabels(pkg);
-    const hud = configureHud(panel,title,canvas,controls,result,pkg,label,
-      d=>{feedback.textContent=`${d.code}: ${d.message}`;});
+    const font=await typeface(media.get(pkg.game.hud?.fontAsset));
+    const hud = configureHud(panel,title,canvas,controls,result,pkg,label,report);
     const objects = [...scene.objects].sort(drawOrder), buttons = new Map();
     const layers = (location.layers ?? []).map(l => ({ ...l, scenery:true }));
     const drawList = [...layers, ...objects].sort((a,b) => (a.layer ?? 0)-(b.layer ?? 0) ||
       Number(!!b.scenery)-Number(!!a.scenery) || drawOrder(a,b));
     const completionText = pkg.text('engine.completed', { ref: 'engine:hud', pointer: '/engine.completed' });
     let cam, left=cameraLeft, enabled=[], visible=new Set(), activate, drag, locked=false, paused=false, pauseFocus;
+    let live=[];
     let message='', loading=false, legacyComplete=false;
     function showMessage(){result.textContent=loading?label('loading'):legacyComplete?completionText:message;}
-    function report(d){feedback.textContent=`${d.code}: ${d.message}`;}
+    function report(d){feedback.textContent=explanation(label,d);}
     const preference=matchMedia('(prefers-reduced-motion: reduce)');
     const contextual=pkg.contracts.catalogue.engineApi.minor>=5,input=pkg.game.hud?.input??{};
     const walker=sceneWalker(scene.walker,walkPosition,draw,()=>preference.matches);
     let hover;
     let simplified=false;
-    const motion=sceneMotion({scene,location,library},draw,{reduced:()=>preference.matches,onSimplified(){
+    let api;
+    const quality=pkg.game.hud?.quality??{},motion=sceneMotion({scene,location,library},draw,{quality,reduced:()=>preference.matches,onMarker:(target,id)=>api?.marker(target,id),onSimplified(){
       simplified=true;if(!indicator.isConnected)panel.append(indicator);updateMode();
     }});
-    const sound=sceneSound(media,()=>{message=label('soundUnavailable');showMessage();});
+    const sound=sceneSound(media,()=>{message=label('soundUnavailable');showMessage();},()=>volume);
     const indicator=el('p');indicator.className='graphics-status';indicator.setAttribute('aria-live','polite');
     let models,inspection;
     function updateMode(){
@@ -86,7 +90,10 @@ export function createPresentation(mount, feedback) {
       feedback.textContent='';
       if(contextual){message=pkg.text(verb?scene.objects.find(o=>o.id===id).verbs[verb].label:scene.objects.find(o=>o.id===id).label);showMessage();}
       return activate(id,verb).then(() => {
-        if(panel.isConnected && document.activeElement===document.body && !buttons.get(id).disabled)buttons.get(id).focus({preventScroll:true});
+        if(panel.isConnected && document.activeElement===document.body){
+          const b=buttons.get(id),next=!b.disabled&&!b.hidden?b:controls.querySelector('button:not(:disabled):not([hidden])')??panel.querySelector('.hud-header button');
+          next?.focus({preventScroll:true});
+        }
       }).catch(error=>report(diagnostic(error)));
     };
     for (const o of objects) {
@@ -108,7 +115,7 @@ export function createPresentation(mount, feedback) {
     function draw() {
       const { width, height } = canvas.getBoundingClientRect();
       if (!width || !height) return;
-      const dpr = devicePixelRatio || 1;
+      const dpr = Math.min(quality.maxPixelRatio??Infinity,devicePixelRatio||1);
       const w=Math.round(width*dpr), h=Math.round(height*dpr);
       if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
       ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
@@ -117,10 +124,15 @@ export function createPresentation(mount, feedback) {
       paint(location.background, 0, 0, location.width, location.height);
       for (const o of drawList) {
         if (o.scenery) {
-          paint(o.asset,o.x + left*(1-(o.parallax ?? 1)),o.y,o.width,o.height,motion.frame(o));
+          const x=o.x+left*(1-(o.parallax??1));if(!o.animation&&(x+o.width<left||x>left+width/cam.scale))continue;
+          paint(o.asset,x,o.y,o.width,o.height,motion.frame(o));
           continue;
         }
         if(!visible.has(o.id))continue;
+        if(!o.sprite&&!o.rotation){
+          const a=o.anchor?.[0]??.5,b=o.width*(o.scale??1);
+          if(o.x+(1-a)*b<left||o.x-a*b>left+width/cam.scale)continue;
+        }
         const [u,v] = o.anchor ?? [0.5,1];
         ctx.save(); ctx.translate(o.x,o.y); ctx.rotate((o.rotation ?? 0)*Math.PI/180); ctx.scale(o.scale ?? 1,o.scale ?? 1);
         ctx.globalAlpha = enabled.includes(o.id) ? 1 : 0.45;
@@ -136,7 +148,7 @@ export function createPresentation(mount, feedback) {
       if(walker){const [x,y]=walker.position(),w=scene.walker;paint(w.asset,x-w.width/2,y-w.height,w.width,w.height);}
     }
     canvas.onpointerdown = e => {
-      if (!e.isPrimary || e.button !== 0 || !cam || locked) return;
+      if (!e.isPrimary || e.button !== 0 || !cam || (locked&&!live.length)) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left, moved: false };
       canvas.setPointerCapture(e.pointerId);
     };
@@ -156,7 +168,7 @@ export function createPresentation(mount, feedback) {
       if (tap) {
         const box = canvas.getBoundingClientRect();
         const x=e.clientX-box.left,y=e.clientY-box.top,pad=contextual&&e.pointerType==='touch'?(input.touchPadding??10):0;
-        const id=pick(objects,enabled,cam,x,y,pad);
+        const id=pick(objects,locked?live:enabled,cam,x,y,pad);
         if(id)fire(id);
         else if(contextual){
           const target=objects.find(o=>o.id===pick(objects,[...visible],cam,x,y,pad));
@@ -199,30 +211,33 @@ export function createPresentation(mount, feedback) {
       });
     }
     function update(state) {
-      enabled = state.enabled; visible=new Set(state.visible); locked = state.locked;
+      enabled = state.enabled; visible=new Set(state.visible); locked = state.locked;live=state.live;
       if(paused!==state.paused){paused=state.paused;pauseFocus?.();motion.pause(paused);sound.pause(paused);walker?.pause(paused);}
       if (locked) drag = null;
       hud.update(state);
-      for (const [id,b] of buttons){b.hidden=!visible.has(id);b.disabled=locked || !enabled.includes(id);}
+      for (const [id,b] of buttons){b.hidden=!visible.has(id);b.disabled=(locked&&!live.includes(id)) || !enabled.includes(id);}
       legacyComplete=state.completed && !state.progression;showMessage();draw();
     }
     return {
       show(state, dispatch,commands) {
-        home?.dispose();home=undefined;activate = dispatch; mount.replaceChildren(panel); feedback.textContent = '';
-        hud.connect(commands,()=>objects.filter(o=>visible.has(o.id)).map(o=>({ label:pkg.text(o.label),enabled:!locked && enabled.includes(o.id),invoke:()=>fire(o.id) })));
+        home?.dispose();home=undefined;homeFont?.dispose();homeFont=undefined;font?.apply(panel);
+        activate = dispatch;mount.replaceChildren(panel);feedback.textContent='';
+        api=commands;
+        hud.connect({...commands,volume:()=>volume,setVolume:v=>{volume=v;sound.level();}},()=>objects.filter(o=>visible.has(o.id)).map(o=>({ label:pkg.text(o.label),enabled:!locked && enabled.includes(o.id),invoke:()=>fire(o.id) })));
         updateMode();update(state); observer.observe(canvas);motion.show();
         preference.addEventListener('change',motion.preferences);
         (title.hidden?panel.querySelector('header button'):title).focus({ preventScroll: true });
       },
       update, dialogue(line,...args){motion.speaking(line?.speakerRef);hud.dialogue(line,...args);}, focus,
+      remount(state){mount.replaceChildren(panel);update(state);},
       inspection:inspection.show, animate:motion.animate,effect:motion.effect,sound:sound.play,rendering:()=>simplified?`${models?.status()??'2d'}:simplified`:models?.status()??'2d',
       cameraLeft:()=>left, report,
-      walkPosition:walker?.position,approach:walker?.move,
+      walkPosition:walker?.position,approach:walker?.move,frameMetrics:motion.metrics,
       loading(value){loading=value;canvas.setAttribute('aria-busy',String(value));showMessage();},
       feedback(value) {message=value;showMessage();},
       dispose() {
         preference.removeEventListener('change',motion.preferences);observer.disconnect();motion.dispose();sound.dispose();
-        walker?.dispose();inspection.dispose();models?.dispose();hud.dispose();
+        font?.dispose();walker?.dispose();inspection.dispose();models?.dispose();hud.dispose();
       }
     };
   } };

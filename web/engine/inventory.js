@@ -51,6 +51,26 @@ export function inventoryRules(config,defs=new Map()){
     const bag=[];for(const p of profile.items??[])apply(bag,'core:give',p,true);return bag;
   },list(bag){return bag.filter(e=>e.owner===player).map(e=>{
     const item=defs.get(slots[e.slot]);return {...e,count:sum(e),name:item.name,description:item.description,
-      category:item.category,action:!!item.action};
+      category:item.category,attributes:structuredClone(item.attributes??{}),action:!!item.action};
   });}};
+}
+
+// Shared earned units travel between chapters. Profile units stay in their attempt, including after transfers.
+export function effectiveItems(local,shared,player){
+  const rows=structuredClone(local??[]);
+  for(const entry of shared){
+    const e=rows.find(i=>i.slot===entry.slot&&i.owner===player);
+    if(e){e.earned+=entry.earned;if(entry.state)e.state=entry.state;}
+    else rows.push({...entry,owner:player,supplied:0});
+  }
+  return rows;
+}
+export function splitItems(rows,slots,player){
+  const local=[],shared=[];
+  for(const e of rows){
+    if(!own(slots,e.slot)||e.owner!==player){local.push(e);continue;}
+    if(e.earned)shared.push({slot:e.slot,earned:e.earned,...(e.state&&{state:e.state})});
+    if(e.supplied)local.push({...e,earned:0});
+  }
+  return {local,shared};
 }

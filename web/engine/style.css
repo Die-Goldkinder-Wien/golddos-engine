@@ -44,6 +44,14 @@ button:disabled { opacity: .55; } button:not(:disabled) { cursor: pointer; }
   border-block-start:2px solid var(--hud-accent,#ffc766); padding:.3rem .55rem; max-height:30vh; overflow:auto; }
 .goal-list { margin:.25rem 0; padding-inline-start:1.3rem; }
 .goal-list li + li { margin-block-start:.4rem; }
+.menu-items input[type=range] { display:block; min-height:44px; width:100%; }
+@media (prefers-contrast: more) {
+  .game-hud,.home-screen { --hud-surface:#101010; --hud-text:#fff; --hud-accent:#ffec75; }
+  button:disabled { opacity:.8; }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline:3px solid Highlight; }
+}
 .home-card [role=alert]:empty, .menu-panel [role=alert]:empty { display: none; }
 .game-hud dialog { position: fixed; margin: auto; }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
@@ -52,6 +60,8 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 .dialogue-panel[data-position=above] { inset-block: max(.5rem, env(safe-area-inset-top)) auto; }
 .dialogue-panel div { display: flex; flex-wrap: wrap; gap: .5rem; }
 .inspection-media { display:block; width:100%; height:auto; max-height:40dvh; object-fit:contain; touch-action:none; }
+.inspection-panel form { display:flex; flex-wrap:wrap; align-items:end; gap:.5rem; margin-block:.6rem; }
+.inspection-panel form input { display:block; max-width:100%; min-height:44px; font:inherit; }
 .view-actions { display:flex; flex-wrap:wrap; gap:.4rem; margin-block-start:.5rem; }
 .graphics-status { order:7; font-size:.85rem; padding-inline:.55rem; margin:0; }
 #feedback:empty { display: none; }

@@ -7,7 +7,9 @@ export function configureHud(panel,title,canvas,controls,status,pkg,label,onErro
   const dialogue=document.createElement('dialog'), menu=document.createElement('dialog');
   const toolbar=document.createElement('header'), media=matchMedia('(max-width: 700px), (max-height: 480px)');
   const opener=button(label('open'),open), icon=config.menu?.icon;
+  const skip=button(label('skip.presentation'),()=>commands?.skip());skip.hidden=true;
   const finish=document.createElement('section'), outcome=document.createElement('strong'), reward=document.createElement('span');
+  outcome.setAttribute('aria-live','polite');
   const next=button(label('next.chapter'),()=>open('next')), chapters=button(label('chapters'),()=>open('chapters'));
   finish.className='chapter-finish';finish.hidden=true;finish.append(outcome,reward,next,chapters);
   if(icon) opener.textContent=`${icon} ${label('open')}`;
@@ -16,7 +18,7 @@ export function configureHud(panel,title,canvas,controls,status,pkg,label,onErro
   let commands,actions,layout,release,page,returnFocus,nextRef,locked=false;
   theme(panel,config); panel.className='game-hud';
   dialogue.className='dialogue-panel';menu.className='menu-panel';toolbar.className='hud-header';
-  toolbar.append(opener);panel.append(toolbar,title,canvas,controls,status,finish,dialogue,menu);
+  toolbar.append(opener,skip);panel.append(toolbar,title,canvas,controls,status,finish,dialogue,menu);
   function arrange() {
     layout={ title:'above',controls:config.controls ?? 'below',status:'below',menuSide:'end',dialogue:config.dialogue ?? 'below',
       ...config.layout,...(media.matches ? config.compactLayout : {}) };
@@ -60,7 +62,7 @@ export function configureHud(panel,title,canvas,controls,status,pkg,label,onErro
       },{signal:listeners.signal});
     },
     update(state) {
-      locked=state.locked;arrange();
+      locked=state.locked;skip.hidden=!state.skippable;arrange();
       finish.hidden=!(state.progression && state.completed);
       if(!finish.hidden){
         outcome.textContent=pkg.text('engine.completed');

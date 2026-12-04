@@ -1,0 +1,11 @@
+{
+  "shift.title":"Nachtschicht: Der Weg des Kometen","engine.next":"Weiter","engine.cancel":"Abbrechen","engine.completed":"Kapitel abgeschlossen.",
+  "slot.auto":"Automatischer Spielstand","slot.a":"Spielstand A","slot.b":"Spielstand B",
+  "shift.station":"I · Dienstbeginn","shift.shop":"II · Das Lichtzeichen","shift.collection":"III · Die Nachtpost","shift.delivery":"IV · Zustellung","shift.sky":"V · Erstes Licht",
+  "shift.depart":"Zug zur Signalwerkstatt nehmen","shift.start":"Dein Botendienst beginnt am Bahnhof. Frag an der Auskunft nach dem Bahnsteig. Die Werkstatt wartet auf die Freigabe für die Nachtpost.",
+  "shift.signal":"Die Nachtpost kann erst anlaufen, wenn das Signal stimmt. Mira am Werktisch kennt den Ablauf.",
+  "shift.token":"Dienstmarke","shift.light":"Freigabe der Werkstatt",
+  "shift.badge":"Der Stationsstempel auf deiner Dienstmarke gilt für die ganze Nachtschicht.",
+  "shift.pulses":"Anzahl der Impulse","shift.check":"Eingabe prüfen","shift.two":"2",
+  "shift.log":{"count":"n","one":"Im Schichtbuch steht jetzt {n} Eintrag.","other":"Im Schichtbuch stehen jetzt {n} Einträge."}
+}

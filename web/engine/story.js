@@ -1,7 +1,7 @@
 import { requireThat } from './diagnostics.js';
 
 /** One scene-owned invocation. Event transactions span nested steps and user/presentation waits. */
-export async function playAction(first, { state, library, text, record, changed, signal, ask, focus, feedback, stageScene, chapter, scene, wait, delay, present, openView, atomic=false }) {
+export async function playAction(first, { state, library, text, language,record, changed, signal, ask, focus, feedback, stageScene, chapter, scene, wait, delay, present, openView, control,atomic=false }) {
   let destination;
   const reactions=[];
   const check = () => signal.throwIfAborted();
@@ -13,7 +13,8 @@ export async function playAction(first, { state, library, text, record, changed,
     check();
     if (tx.commit()) {
       if(announce)record('state.committed',ref);
-      const {objectives,completed}=tx.outcomes();
+      const {objectives,completed,updates}=tx.outcomes();
+      for(const u of updates)record('variable.changed',`${u.scope}/${u.key}`,u);
       for(const id of objectives){
         record('objective.completed',`${chapter}/${id}`);
         if(scene.onObjective?.[id])reactions.push(scene.onObjective[id]);
@@ -82,8 +83,15 @@ export async function playAction(first, { state, library, text, record, changed,
         await checkpoint();
         const page=doc.pages[id], choices=(page.controls??[]).filter(c=>(frame?.tx??state).allows(c.when));
         const response=await openView({ref,page:id,title:text(doc.title),text:text(page.text),image:page.image,model:page.model,
-          choices:choices.map(c=>({id:c.id,label:text(c.label)}))});
+          ...(page.input&&{input:{label:text(page.input.label),submit:text(page.input.submit)}}),
+          choices:choices.map(c=>({id:c.id,label:text(c.label),...(c.area&&{area:c.area})}))});
         await checkpoint();
+        if(page.input && response && typeof response==='object'){
+          const norm=s=>s.normalize('NFC').trim().toLocaleLowerCase(language());
+          const next=page.input.answers.find(a=>norm(text(a.value))===norm(response.input))?.next??page.input.otherwise;
+          if(doc.restore==='last')frame.tx.page(ref,id);
+          record('view.input',`${ref}/${id}`);id=next;continue;
+        }
         const choice=choices.find(c=>c.id===response);
         requireThat(choices.length?!!choice:response===null,'VIEW.CHOICE','Unavailable view control.');
         if(choice){record('view.choice',`${ref}/${id}/${choice.id}`);await steps(choice.steps,frame);}
@@ -95,8 +103,9 @@ export async function playAction(first, { state, library, text, record, changed,
   }
   async function cue(type,params,scope) {
     scope.throwIfAborted();
+    if(atomic&&type==='core:animate')record('animation.started',params.target);
     if(type==='core:focus')await focus(params,scope);
-    else await present(type.slice(5),params,scope);
+    else await control.decorative(s=>present(type.slice(5),params,s),scope);
     scope.throwIfAborted();await checkpoint(scope);
     record(type==='core:focus'?'camera.focused':`${type.slice(5)}.completed`,params.target??params.asset);
   }
@@ -116,8 +125,9 @@ export async function playAction(first, { state, library, text, record, changed,
       case 'core:open-view': return interactiveView(p.view,frame);
       case 'core:together': return together(p.actions);
       case 'core:animate': case 'core:effect': case 'core:sound': case 'core:focus': return cue(type,p,signal);
-      case 'core:feedback': feedback(text(p.text)); break;
-      case 'core:delay': await delay(p.ms,signal);await checkpoint();break;
+      case 'core:feedback': feedback(text(p.text,undefined,Object.fromEntries(Object.entries(p.args??{}).map(([k,v])=>[k,(frame?.tx??state).value(v)])),p.args)); break;
+      case 'core:write':case 'core:add':case 'core:reset-value':frame.tx.variable(type,p);break;
+      case 'core:delay': await control.decorative(s=>delay(p.ms,s));await checkpoint();break;
       case 'core:give':case 'core:take':case 'core:transfer':case 'core:item-state':
         frame.tx.item(type,p);frame.done.push(['inventory.changed',p.slot]);break;
       case 'core:solve':{

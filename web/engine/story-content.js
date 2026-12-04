@@ -5,7 +5,7 @@ function* topCalls(doc) {
   function* steps(list, path) {
     for (const [i, step] of (list ?? []).entries()) {
       if (step.when) yield [step.when, 'condition', `${path}/${i}/when`];
-      yield [step, ['core:set-flag','core:set-local','core:give','core:take','core:transfer','core:item-state'].includes(step.type) ? 'effect' : 'action', `${path}/${i}`];
+      yield [step, ['core:set-flag','core:set-local','core:give','core:take','core:transfer','core:item-state','core:write','core:add','core:reset-value'].includes(step.type) ? 'effect' : 'action', `${path}/${i}`];
     }
   }
   if (doc.kind === 'chapter') {

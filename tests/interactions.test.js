@@ -31,7 +31,8 @@ test('references, dependencies, walker bounds and mandatory branches are validat
     ['chapter.json',c=>{c.inventory.recipes[0].a='bad';},'ITEM.SLOT','/inventory/recipes/0/a'],
     ['insert.json',e=>{e.steps[1].params.state='bad';},'ITEM.STATE','/steps/1/params/state'],
     ['dialogue.json',d=>{d.nodes.hidden={...d.nodes.again,mandatory:true};},'DIALOGUE.UNREACHABLE','/nodes/hidden'],
-    ['projection.json',p=>{p.success=[{type:'core:solve',params:{puzzle:'puzzle:projection'}}];},'SEQUENCE.CYCLE','/success/0']
+    ['projection.json',p=>{p.success=[{type:'core:solve',params:{puzzle:'puzzle:projection'}}];},'SEQUENCE.CYCLE','/success/0'],
+    ['projection.json',p=>{p.when={type:'core:solved',params:{puzzle:'puzzle:projection'}};},'PUZZLE.CYCLE','/when']
   ]){
     const files=new Map(sky);edit(files,file,change);const [d]=(await validatePackage(root,opts(files))).diagnostics;
     assert.deepEqual([d.code,d.pointer],[error,pointer]);

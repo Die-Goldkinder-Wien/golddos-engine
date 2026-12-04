@@ -12,6 +12,7 @@ export function matches(condition, read) {
     case 'core:item':return read.item(p);
     case 'core:visited':return read.marked(p.node?`${p.dialogue}/${p.node}`:p.dialogue)===p.value;
     case 'core:solved':return read.marked(p.puzzle);
+    case 'core:value':{const v=read.value(p);return p.op==='gte'?v>=p.value:p.op==='lte'?v<=p.value:v===p.value;}
     default: return false;
   }
 }

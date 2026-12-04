@@ -8,7 +8,7 @@ export function frameAt(frames, elapsed, loop) {
 
 export function sceneMotion({scene,location,library}, draw, {
   request=cb=>requestAnimationFrame(cb), unschedule=id=>cancelAnimationFrame(id),
-  reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches, onSimplified=()=>{}
+  reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches, onSimplified=()=>{},onMarker=()=>{},quality={}
 }={}) {
   const actors=new Map(scene.objects.filter(o=>o.sprite).map(o=>[o.id,{
     sprite:o.sprite,state:o.sprite.initial,since:0,held:false
@@ -16,12 +16,13 @@ export function sceneMotion({scene,location,library}, draw, {
   const layers=(location.layers??[]).filter(l=>l.animation);
   const tasks=new Map();
   let time=0,last,raf,started=false,paused=false,dead=false,speaker,speechStart=0,slowFrames=0,simplified=false;
+  const samples=[];let frames=0;
   function base(a) {
     const speaking=speaker && a.sprite.speaker===speaker;
     return {ref:a.sprite.states[speaking?a.sprite.speaking:a.state],since:speaking?speechStart:a.since,held:!speaking&&a.held};
   }
   function ambient(){
-    return !simplified && !reduced() && (layers.some(l=>library.get(l.animation).frames.length>1) ||
+    return quality.ambient!==false&&!simplified && !reduced() && (layers.some(l=>library.get(l.animation).frames.length>1) ||
       [...actors.values()].some(a=>{const b=base(a);return !b.held && library.get(b.ref).frames.length>1;}));
   }
   function schedule(){
@@ -33,12 +34,16 @@ export function sceneMotion({scene,location,library}, draw, {
   function tick(now){
     raf=undefined;if(dead||paused)return;
     const dt=last===undefined?0:Math.max(0,now-last);time+=dt;last=now;
+    frames++;if(dt){samples.push(dt);if(samples.length>120)samples.shift();}
     // Ignore isolated stalls/background-tab gaps. Only decorative detail is reduced.
     slowFrames=dt>45&&dt<200 ? slowFrames+1 : 0;
     if(!simplified&&slowFrames>=40){simplified=true;onSimplified();}
     // Keep the terminal image through a paint boundary even when the clock jumps.
     for (const task of tasks.values()) {
       const due=reduced()||time-task.since>=task.duration;
+      while(task.markers?.length&&(due||time-task.since>=task.markers[0].at)){
+        const {id}=task.markers.shift();onMarker(task.target,id);
+      }
       if(due&&task.painted) {
         if(task.mode==='hold')Object.assign(actors.get(task.target),{state:task.state,held:true,since:time});
         task.finish();
@@ -58,6 +63,7 @@ export function sceneMotion({scene,location,library}, draw, {
     });
   }
   return {
+    metrics(){const ms=[...samples].sort((a,b)=>a-b);return {animationFrames:frames,frameP95Ms:ms.length?ms[Math.ceil(ms.length*.95)-1]:null,activeCues:tasks.size};},
     show(){started=true;schedule();},
     pause(value){if(paused===value)return;paused=value;stopFrame();schedule();},
     preferences(){stopFrame();draw();schedule();},
@@ -72,21 +78,23 @@ export function sceneMotion({scene,location,library}, draw, {
       }
       if(!ref)return null;
       const frames=library.get(ref).frames;
-      return held ? frames.at(-1) : frameAt(frames,reduced()||(simplified&&loop)?0:time-since,loop);
+      return held ? frames.at(-1) : frameAt(frames,reduced()||((simplified||quality.ambient===false)&&loop)?0:time-since,loop);
     },
     animate({target,state,mode='once'},signal){
       signal.throwIfAborted();
       const a=actors.get(target);
       if(mode==='loop'){Object.assign(a,{state,since:time,held:false});draw();schedule();return;}
       const frames=library.get(a.sprite.states[state]).frames;
-      return run({target,state,mode,duration:frames.reduce((n,f)=>n+f.ms,0)},signal);
+      let duration=0;const markers=[];
+      for(const f of frames){if(f.marker)markers.push({at:duration,id:f.marker});duration+=f.ms;}
+      return run({target,state,mode,duration,markers},signal);
     },
     effect({target,style,color='#ffdc70',durationMs},signal){
       return run({target,style,color,duration:durationMs},signal);
     },
     paintEffect(ctx,o,x,y){
       const task=tasks.get(`effect:${o.id}`);
-      if(!task||reduced()||simplified)return;
+      if(!task||reduced()||simplified||quality.particles===false)return;
       const progress=Math.min(1,(time-task.since)/task.duration), strength=Math.sin(Math.PI*progress);
       ctx.save();ctx.globalAlpha*=strength;ctx.fillStyle=task.color;
       if(task.style==='fade')ctx.fillRect(x,y,o.width,o.height);

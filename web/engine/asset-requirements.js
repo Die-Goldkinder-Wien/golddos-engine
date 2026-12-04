@@ -16,6 +16,7 @@ export async function collectRequirements(chapter,prepare,registry){
       rows.get(id).uses.push({scene:sceneRef,source,role,...details});
     }
     use(location.background,scene.location,'background',{width:location.width,height:location.height});
+    for(const m of media.values())if(m.category==='font')use(m.id,chapter.id,'hud-typeface');
     if(scene.walker)use(scene.walker.asset,sceneRef,'walker',{width:scene.walker.width,height:scene.walker.height});
     function clip(ref,source,state){
       for(const [frame,f] of library.get(ref).frames.entries()){

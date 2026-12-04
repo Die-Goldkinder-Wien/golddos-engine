@@ -3,14 +3,15 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { readFixture, revisions } from './fixture-revisions.mjs';
+import {nightshift} from './nightshift.mjs';
 
 const root = new URL('../', import.meta.url);
 const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', json: 'application/json', wav:'audio/wav', glb:'model/gltf-binary' };
-export async function serveFixture(port = 0, { adventure = false, workshop=false, probeauftrag=false,sternwarte=false } = {}) {
+export async function serveFixture(port = 0, { adventure = false, workshop=false, probeauftrag=false,sternwarte=false,campaign=false } = {}) {
   const dir=sternwarte?'sternwarte':probeauftrag?'probeauftrag':workshop?'workshop':adventure?'adventure':null;
-  const source=await readFixture(dir?new URL(`web/content-test/${dir}/`,root):undefined);
+  const source=campaign?await nightshift():await readFixture(dir?new URL(`web/content-test/${dir}/`,root):undefined);
   const manifest=JSON.parse(source.get('manifest.json'));
-  const saved=dir?new Map([[manifest.revision,source]]):revisions(source);
+  const saved=dir||campaign?new Map([[manifest.revision,source]]):revisions(source);
   let origin;
   const server = createServer(async (req, res) => {
     function send(code, body, type = 'text/plain') {
@@ -40,6 +41,6 @@ export async function serveFixture(port = 0, { adventure = false, workshop=false
   return { origin, base: `${origin}/gold/`, close: () => new Promise(ok => { server.close(ok); server.closeAllConnections(); }) };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const host = await serveFixture(Number(process.argv[2] ?? 8000),{adventure:process.argv.includes('--adventure'),workshop:process.argv.includes('--workshop'),probeauftrag:process.argv.includes('--probeauftrag'),sternwarte:process.argv.includes('--sternwarte')});
+  const host = await serveFixture(Number(process.argv[2] ?? 8000),{adventure:process.argv.includes('--adventure'),workshop:process.argv.includes('--workshop'),probeauftrag:process.argv.includes('--probeauftrag'),sternwarte:process.argv.includes('--sternwarte'),campaign:process.argv.includes('--nightshift')});
   console.log(`M0: ${host.base}web/conformance.html\nM1: ${host.base}web/adventure.html\nSignalwerkstatt: ${host.base}web/rendering.html\nProbeauftrag: ${host.base}web/probeauftrag.html\nSternwarte: ${host.base}web/sternwarte.html\nDevelopment preview: ${host.base}dev/`);
 }

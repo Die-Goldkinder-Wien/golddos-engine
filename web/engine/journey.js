@@ -1,7 +1,11 @@
+import {sharedWorld} from './variables.js';
+
 /** Per Engine entry session. Records never own views, scheduled work or browser storage. */
-export function chapterJourney() {
-  const checkpoints=new Map(), completions=new Map();
+export function chapterJourney(world=sharedWorld(),records={}) {
+  const checkpoints=new Map(), completions=new Map(Object.entries(structuredClone(records)));
   return {
+    world,records:()=>structuredClone(Object.fromEntries(completions)),
+    attempts:()=>[...checkpoints.values()],
     status(ref){return completions.has(ref)?'completed':checkpoints.has(ref)?'active':'not-started';},
     checkpoint(ref){return checkpoints.get(ref);},
     visit(attempt) {if(!attempt.state.completed)checkpoints.set(attempt.chapter,attempt);},

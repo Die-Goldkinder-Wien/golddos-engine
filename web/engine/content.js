@@ -5,6 +5,9 @@ import { calls, checkDialogue } from './story-content.js';
 import { checkGlb } from './glb.js';
 import { collectRequirements } from './asset-requirements.js';
 import { inventoryRules } from './inventory.js';
+import {checkVariables,validValue} from './variables.js';
+import {checkParams,formatText,textParams} from './text.js';
+import {checkAsset} from './asset-check.js';
 
 const PATH = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/;
 const kinds = ['game', 'chapter', 'scene', 'profile', 'location', 'event'];
@@ -30,18 +33,21 @@ export async function openPackage(root, options = {}) {
   const mode = options.mode ?? 'production';
   requireThat(profiles.includes(mode), 'VALIDATION.PROFILE', 'Unknown validation profile.');
   const fetcher = options.fetcher ?? fetch;
+  const metrics={requests:0,bytes:0,assetResolutions:0};
   let manifest;
   const where = (file, ref, pointer = '') => ({
     ...(manifest && { packageId: manifest.packageId, revision: manifest.revision }), file, ...(ref && { ref }), pointer
   });
   async function read(file, binary = false) {
     let response;
+    metrics.requests++;
     try { response = await fetcher(packageURL(base, file), { redirect: 'error', credentials: 'same-origin' }); }
     catch { throw new EngineError('LOAD.UNAVAILABLE', 'Resource could not be fetched.', where(file)); }
     requireThat(response.ok, 'LOAD.UNAVAILABLE', `Resource returned HTTP ${response.status}.`, where(file));
     let data;
     try { data = binary ? await response.blob() : await response.text(); }
     catch { throw new EngineError('LOAD.INVALID', 'Unreadable resource.', where(file)); }
+    metrics.bytes+=binary?data.size:new TextEncoder().encode(data).length;
     return binary ? data : parseDocument(data, where(file));
   }
   manifest = freezeJSON(await read('manifest.json'));
@@ -72,19 +78,34 @@ export async function openPackage(root, options = {}) {
     requireThat(valid, 'LOCALE.TAG', `Expected a canonical BCP 47 tag: ${tag}.`, where('manifest.json', null, '/locales'));
   }
   requireThat(own(locales.files, locales.default), 'LOCALE.DEFAULT', 'Default language has no resource.', where('manifest.json', null, '/locales/default'));
-  const language = own(locales.files, options.language ?? '') ? options.language : locales.default;
+  for(const [i,t] of (locales.required??[]).entries())requireThat(own(locales.files,t),'LOCALE.REQUIRED','Required language has no resource.',where('manifest.json',null,`/locales/required/${i}`));
+  const language = own(locales.files, options.language ?? '') ? options.language :
+    minor>=6 && own(locales.files,options.language?.split('-')[0]??'')?options.language.split('-')[0]:locales.default;
   const strings = new Map();
   for (const tag of new Set([language, locales.default])) {
     const table = await read(locales.files[tag]);
     contracts.check('strings', table, where(locales.files[tag]));
     strings.set(tag, table);
   }
-  function lookupText(key) {
-    for (const table of strings.values()) if (own(table, key)) return table[key];
+  if(minor>=6 && language!==locales.default){
+    const src=strings.get(locales.default);
+    for(const k of Object.keys(src))if(!own(strings.get(language),k)){
+      const location=where(locales.files[language],null,`/${k}`);
+      requireThat(mode!=='production'||!locales.required?.includes(language),'LOCALE.REQUIRED','Mandatory translation missing.',location);
+      warnings.set(`locale/${k}`,{code:'LOCALE.FALLBACK',category:'locale',severity:'warning',message:`Using ${locales.default} for ${k}.`,...location});
+    }
+    for(const [k,v] of Object.entries(strings.get(language)))if(own(src,k)){
+      const a=textParams(v),b=textParams(src[k]);
+      requireThat(a.size===b.size&&[...a].every(x=>b.has(x)),'LOCALE.PARAMS','Translation uses different parameters from the default.',where(locales.files[language],null,`/${k}`));
+    }
   }
-  function text(key, source) {
-    const value = lookupText(key);
-    if (value !== undefined) return value;
+  function message(key){
+    for(const [tag,table] of strings)if(own(table,key))return {tag,value:table[key]};
+  }
+  function lookupText(key){return message(key)?.value;}
+  function text(key, source, args={}, formats={}) {
+    const msg=message(key);
+    if(msg)return minor>=6?formatText(msg.value,args,msg.tag,source,formats):msg.value;
     throw new EngineError('LOCALE.MISSING', `Missing text key ${key}.`, source);
   }
   text('engine.completed', where(locales.files[locales.default], undefined, '/engine.completed'));
@@ -106,7 +127,9 @@ export async function openPackage(root, options = {}) {
       for (const tag of new Set([language, locales.default, undefined])) {
         for (const v of variants.filter(v => v.language === tag)) {
           try {
-            const blob=await read(v.path,true);
+             const blob=await read(v.path,true);
+             if(minor>=6)await checkAsset(blob,v.path,category,where(v.path,ref),manifest.budgets?.assetBytes);
+             metrics.assetResolutions++;
             if (category==='model') checkGlb(await blob.arrayBuffer(),where(v.path,ref));
             return { id: ref, path: v.path, blob, placeholder: false, ...extra };
           }
@@ -133,6 +156,13 @@ export async function openPackage(root, options = {}) {
     const link = (target, kind, p) => reference(target, kind, at(ref, p));
     if (doc.kind === 'game' || doc.kind === 'chapter') {
       if (doc.title) text(doc.title,at(ref,'/title'));
+      if(doc.hud?.fontAsset)assetRef(doc.hud.fontAsset,at(ref,'/hud/fontAsset'),'font');
+      for(const [id,item] of Object.entries(doc.sharedItems??{}))link(item,'item',`/sharedItems/${id}`);
+      checkVariables(doc.variables,k=>at(ref,`/variables/${k}`));
+      if(doc.saves){
+        for(const [k,label] of Object.entries(doc.saves.slots))text(label,at(ref,`/saves/slots/${k}`));
+        if(doc.saves.auto)requireThat(own(doc.saves.slots,doc.saves.auto),'SAVE.SLOT','Unknown autosave slot.',at(ref,'/saves/auto'));
+      }
       if(doc.kind==='chapter'){
         for(const [id,item] of Object.entries(doc.inventory?.slots??{}))link(item,'item',`/inventory/slots/${id}`);
         if(doc.inventory){
@@ -205,10 +235,23 @@ export async function openPackage(root, options = {}) {
         text(page.text,at(ref,`${path}/text`));
         if(page.image)assetRef(page.image,at(ref,`${path}/image`));
         if(page.model)assetRef(page.model.asset,at(ref,`${path}/model/asset`),'model');
+        if(page.input){
+          const v=page.input,answers=new Set();for(const k of ['label','submit'])text(v[k],at(ref,`${path}/input/${k}`));
+          requireThat(own(doc.pages,v.otherwise),'REF.MISSING','Unknown form retry page.',at(ref,`${path}/input/otherwise`));
+          v.answers.forEach((a,i)=>{
+            const value=text(a.value,at(ref,`${path}/input/answers/${i}/value`)).normalize('NFC').trim().toLocaleLowerCase(language);
+            requireThat(value.length>0&&value.length<=128&&!answers.has(value),'VIEW.ANSWER','Form answers must be distinct and non-empty.',at(ref,`${path}/input/answers/${i}/value`));
+            answers.add(value);requireThat(own(doc.pages,a.next),'REF.MISSING','Unknown form outcome page.',at(ref,`${path}/input/answers/${i}/next`));
+          });
+        }
         (page.controls ?? []).forEach((c,i)=>{
           const p=`${path}/controls/${i}`;
           requireThat(!ids.has(c.id),'ID.DUPLICATE','Duplicate view control.',at(ref,`${p}/id`));ids.add(c.id);
-          text(c.label,at(ref,`${p}/label`));
+           text(c.label,at(ref,`${p}/label`));
+           if(c.area){
+             const [x,y,w,h]=c.area;
+             requireThat(page.image&&w>0&&h>0&&x+w<=1&&y+h<=1,'VIEW.AREA','Inspection point must lie in normalised image bounds.',at(ref,`${p}/area`));
+           }
           if(c.next)requireThat(own(doc.pages,c.next),'REF.MISSING','Unknown destination page.',at(ref,`${p}/next`));
         });
       }
@@ -230,7 +273,11 @@ export async function openPackage(root, options = {}) {
       for (const field of ['event', 'scene', 'dialogue','view','puzzle']) if (own(call.params, field)) {
         link(call.params[field], field, `${path}/params/${field}`);
       }
-      if (call.type === 'core:feedback') text(call.params.text, at(ref, `${path}/params/text`));
+      if (call.type === 'core:feedback') {
+        const source=at(ref,`${path}/params/text`), msg=lookupText(call.params.text);
+        requireThat(msg!==undefined,'LOCALE.MISSING','Missing feedback text.',source);
+        if(minor>=6)checkParams(msg,call.params.args??{},source);
+      }
       if (call.type === 'core:sound') assetRef(call.params.asset,at(ref,`${path}/params/asset`),'audio');
       if(call.type==='core:together'){
         const channels=new Set();
@@ -264,6 +311,22 @@ export async function openPackage(root, options = {}) {
   const flag = (chapter, key, source) => requireThat(own(chapter.flags, key), 'STATE.UNKNOWN', `Undeclared chapter flag ${key}.`, source);
   const goal = (chapter,id,source) => requireThat(own(chapter.objectives??{},id),'OBJECTIVE.UNKNOWN',`Unknown objective ${id}.`,source);
   function stateRefs(chapter,scene,call,source) {
+    function variable(p,suffix){
+      const defs=(p.scope==='global'?game:chapter).variables??{};
+      requireThat(own(defs,p.key),'STATE.UNKNOWN','Unknown scoped variable.',source(`${suffix}/key`));
+      return defs[p.key];
+    }
+    if(['core:value','core:write','core:add','core:reset-value'].includes(call.type)){
+      const d=variable(call.params,''),p=call.params;
+      if(call.type==='core:write')validValue(d,p.value,source('/value'));
+      if(call.type==='core:value')requireThat(typeof p.value===typeof d.initial,'STATE.TYPE','Incompatible comparison.',source('/value'));
+      if(call.type==='core:add'||['gte','lte'].includes(p.op))requireThat(typeof d.initial==='number','STATE.TYPE','Expected an integer variable.',source('/key'));
+    }
+    for(const [k,p] of Object.entries(call.params.args??{})){
+      const d=variable(p,`/args/${k}`),msg=lookupText(call.params.text);
+      if(typeof msg==='object'&&msg.count===k)requireThat(typeof d.initial==='number','LOCALE.PARAMS','Plural selector must refer to an integer.',source(`/args/${k}`));
+      if(p.format)requireThat(typeof d.initial==='number','LOCALE.PARAMS','Date and time substitutions need an epoch in milliseconds.',source(`/args/${k}`));
+    }
     if(['core:flag','core:set-flag'].includes(call.type))flag(chapter,call.params.key,source('/key'));
     if(['core:local','core:set-local'].includes(call.type))requireThat(scene && own(scene.locals??{},call.params.key),'SCENE.LOCAL','Undeclared scene-local flag.',source('/key'));
     if(['core:objective','core:achieve'].includes(call.type))goal(chapter,call.params.objective,source('/objective'));
@@ -271,18 +334,43 @@ export async function openPackage(root, options = {}) {
       const inv=inventories.get(chapter.id);
       requireThat(inv,'ITEM.SLOT','This chapter does not declare inventory slots.',source('/slot'));
       inv.rules.check(call.params,source(''));
+      if(own(chapter.sharedItems??{},call.params.slot))requireThat(call.type!=='core:transfer'&&
+        (!call.params.owner||call.params.owner===chapter.inventory.player),'ITEM.SCOPE','A shared slot belongs to the player.',source('/slot'));
     }
     if(call.params.puzzle)requireThat(chapter.puzzles?.includes(call.params.puzzle),'REF.MEMBERSHIP','Puzzle is not in this chapter.',source('/puzzle'));
   }
   function entrance(scene,id,source){if(id)requireThat(own(scene.entries??{},id),'ENTRY.POINT',`Unknown scene entry ${id}.`,source);}
+  const puzzleChecks=new Set();
+  async function checkPuzzleGraph(chapter,ref){
+    if(!chapter.puzzles||puzzleChecks.has(ref))return;
+    const docs=await Promise.all(chapter.puzzles.map(id=>definition(id))),ready=new Set();
+    // Conservative reachability: unknown gameplay inputs may be true; only report provably closed positive cycles.
+    const possible=c=>c.type==='core:solved'?ready.has(c.params.puzzle):c.type==='core:all'?c.params.conditions.every(possible):
+      c.type==='core:any'?c.params.conditions.some(possible):true;
+    for(let n=-1;n!==ready.size;){
+      n=ready.size;for(const p of docs)if(possible(p.when))ready.add(`puzzle:${p.id}`);
+    }
+    for(const p of docs)if(!ready.has(`puzzle:${p.id}`)){
+      for(const [call,,path] of calls(p))if(call.params.puzzle)requireThat(chapter.puzzles.includes(call.params.puzzle),'REF.MEMBERSHIP','Puzzle is not in this chapter.',at(`puzzle:${p.id}`,`${path}/params/puzzle`));
+      throw new EngineError('PUZZLE.CYCLE','A prerequisite cycle has no reachable starting puzzle.',at(`puzzle:${p.id}`,'/when'));
+    }
+    puzzleChecks.add(ref);
+  }
   async function entry(chapterRef = game.entryChapter, profileRef, selectedScene) {
     requireThat(game.chapters.includes(chapterRef), 'ENTRY.CHAPTER', 'Chapter is not registered by the game.');
-    const chapter = await definition(chapterRef);
+    let chapter = await definition(chapterRef);
+    if(game.sharedItems){
+      const inv=chapter.inventory??{slots:{},owners:{player:{}},player:'player'};
+      for(const id of Object.keys(game.sharedItems))requireThat(!own(inv.slots,id),'ITEM.SCOPE','Chapter and global slot IDs must be distinct.',at(chapterRef,`/inventory/slots/${id}`));
+      // Private prototype chapter record; the shared definitions and registry remain immutable.
+      chapter=freezeJSON({...chapter,sharedItems:game.sharedItems,inventory:{...inv,slots:{...inv.slots,...game.sharedItems}}});
+    }
     if(chapter.inventory && !inventories.has(chapter.id)){
       const items=new Map(await Promise.all([...new Set(Object.values(chapter.inventory.slots))].map(async ref=>[ref,await definition(ref)])));
       inventories.set(chapter.id,{items,rules:inventoryRules(chapter.inventory,items)});
     }
     const inv=inventories.get(chapter.id);
+    await checkPuzzleGraph(chapter,chapterRef);
     if(chapter.completion?.nextChapter)requireThat(game.chapters.includes(chapter.completion.nextChapter),'REF.MEMBERSHIP','Next chapter is not registered by the game.',at(chapterRef,'/completion/nextChapter'));
     for(const [call,,p] of calls(chapter))if(p.startsWith('/completion/'))stateRefs(chapter,null,call,s=>at(chapterRef,`${p}/params${s}`));
     profileRef ??= chapter.entryProfile;
@@ -296,6 +384,7 @@ export async function openPackage(root, options = {}) {
     if(profile.entry)entrance(await definition(profile.scene),profile.entry,at(profileRef,'/entry'));
     for(const [i,p] of (profile.items??[]).entries()){
       requireThat(inv,'ITEM.SLOT','Profile supplies an item to a chapter without inventory.',at(profileRef,`/items/${i}`));inv.rules.check(p,at(profileRef,`/items/${i}`));
+      requireThat(!own(chapter.sharedItems??{},p.slot),'ITEM.SCOPE','Simulated entry items must use chapter slots.',at(profileRef,`/items/${i}/slot`));
     }
     if(inv)inv.rules.initial(profile);
     return { chapter, profile,itemDefs:inv?.items };
@@ -311,7 +400,9 @@ export async function openPackage(root, options = {}) {
     const scene=point?.positions?{...original,objects:original.objects.map(o=>{
       return own(point.positions,o.id)?{...o,x:point.positions[o.id][0],y:point.positions[o.id][1]}:o;
     })}:original;
+    requireThat(!manifest.budgets?.objects||scene.objects.length<=manifest.budgets.objects,'BUDGET.OBJECTS','Scene exceeds its configured object budget.',at(sceneRef,'/objects'));
     const library = new Map(), visiting = new Set(), ids=new Set([location.background]);
+    if(game.hud?.fontAsset)ids.add(game.hud.fontAsset);
     if(scene.walker){
       ids.add(scene.walker.asset);const [x,y,w,h]=scene.walker.bounds;
       requireThat(x>=0&&y>=0&&x+w<=location.width&&y+h<=location.height,'WALK.BOUNDS','Walkable rectangle is outside the location.',at(sceneRef,'/walker/bounds'));
@@ -355,6 +446,10 @@ export async function openPackage(root, options = {}) {
         }
         for(const child of Object.values(doc.onEnter??{}))await prepare(child,await definition(child));
       }
+      for(const [i,id] of (doc.presentationControl?.allow??[]).entries()){
+        const obj=scene.objects.find(o=>o.id===id);
+        requireThat(obj?.action.type==='core:feedback'&&!obj.approach,'SEQUENCE.CONTROL','A concurrent target must be an immediate observation.',at(ref,`/presentationControl/allow/${i}`));
+      }
       for (const [call, , path] of calls(doc)) {
         const p = call.params;
         stateRefs(chapter,scene,call,s=>at(ref,`${path}/params${s}`));
@@ -394,7 +489,9 @@ export async function openPackage(root, options = {}) {
         media.set(id,{id,category:'model',unavailable:true});
       }
     }));
-    return { scene, location, library, media, entryPoint:entryPoint??original.defaultEntry, cameraLeft:point?.cameraLeft??0 };
+    const bytes=[...media.values()].reduce((s,m)=>s+(m.blob?.size??0),0);
+    requireThat(!manifest.budgets?.sceneBytes||bytes<=manifest.budgets.sceneBytes,'BUDGET.SCENE','Scene exceeds its configured media budget.',at(sceneRef));
+    return { scene, location, library, media,bytes,entryPoint:entryPoint??original.defaultEntry, cameraLeft:point?.cameraLeft??0 };
   }
   async function gameplaySignature() {
     // Conservative v1: even presentation edits inside a definition may require reset.
@@ -412,8 +509,8 @@ export async function openPackage(root, options = {}) {
     return {packageId:manifest.packageId,revision:manifest.revision,chapter:`chapter:${chapter.id}`,
       assets:await collectRequirements(chapter,prepareScene,registry)};
   }
-  return { manifest, game, language, contracts, definition, entry, prepareScene, resolveAsset, retainMedia, text, lookupText,assetRequirements,
-    gameplaySignature, diagnostics: () => structuredClone([...warnings.values()]) };
+  return { manifest, game, language, base:base.href,contracts, definition, entry, prepareScene, resolveAsset, retainMedia, text, lookupText,assetRequirements,
+    gameplaySignature,metrics:()=>({...metrics,cachedDefinitions:loaded.size,cachedAssets:assets.size}),diagnostics: () => structuredClone([...warnings.values()]) };
 }
 
 /** Read-only whole-package preflight; stops at the first blocker. No renderer required. */

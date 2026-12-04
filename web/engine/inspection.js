@@ -43,18 +43,36 @@ export function inspectionPanel(panel,images,models,label,menu) {
         if(notice.textContent!==message)notice.textContent=message;
       };
       let drag;canvas.onpointerdown=e=>{
-        if(!e.isPrimary||e.button!==0||canvas.dataset.mode!=='3d')return;
-        drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);
+        if(!e.isPrimary||e.button!==0)return;
+        drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);
       };
-      canvas.onpointermove=e=>{if(!drag||!e.isPrimary)return;const [x,y]=drag;drag=[e.clientX,e.clientY];turn(e.clientX-x,e.clientY-y,1);};
-      canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=undefined;};
+      canvas.onpointermove=e=>{
+        if(drag?.id!==e.pointerId)return;drag.moved||=Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5;
+        if(drag.moved&&canvas.dataset.mode==='3d')turn(e.clientX-drag.lastX,e.clientY-drag.lastY,1);
+        drag.lastX=e.clientX;drag.lastY=e.clientY;
+      };
+      canvas.onpointerup=e=>{
+        if(drag?.id!==e.pointerId)return;const tap=!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<=5;drag=undefined;
+        if(tap){
+          const box=canvas.getBoundingClientRect(),s=Math.min(box.width/canvas.width,box.height/canvas.height),w=canvas.width*s,h=canvas.height*s;
+          const x=(e.clientX-box.x-(box.width-w)/2)/w,y=(e.clientY-box.y-(box.height-h)/2)/h;
+          const c=page.choices.find(({area:a})=>a&&x>=a[0]&&x<=a[0]+a[2]&&y>=a[1]&&y<=a[1]+a[3]);
+          if(c)respond(c.id);
+        }
+      };
+      canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=undefined;};
       dialog.append(tools,notice);redraw();
     }
-    if(!page.choices.length)actions.append(button(label('viewDone'),()=>respond(null)));
-    else for(const c of page.choices)actions.append(button(c.label,()=>respond(c.id)));
+    if(page.input){
+      const form=document.createElement('form'),l=document.createElement('label'),input=document.createElement('input'),submit=document.createElement('button');
+      l.textContent=page.input.label;input.maxLength=128;input.required=true;input.autocomplete='off';l.append(input);submit.type='submit';submit.textContent=page.input.submit;
+      form.append(l,submit);form.onsubmit=e=>{e.preventDefault();respond({input:input.value});};dialog.append(form);
+    }
+    if(!page.choices.length&&!page.input)actions.append(button(label('viewDone'),()=>respond(null)));
+    for(const c of page.choices)actions.append(button(c.label,()=>respond(c.id)));
     actions.append(button(label('viewCancel'),cancel),button(label('open'),menu));
     dialog.append(actions);dialog.oncancel=e=>{e.preventDefault();cancel();};
-    dialog.showModal();actions.firstElementChild.focus({preventScroll:true});
+    dialog.showModal();(dialog.querySelector('input')??actions.firstElementChild).focus({preventScroll:true});
   }
   return {show,refresh:()=>redraw(),dispose:close};
 }

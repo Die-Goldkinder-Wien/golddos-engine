@@ -2,7 +2,7 @@ import { dereference, validate } from '../vendor/cfworker-json-schema-4.1.7/inde
 import { EngineError, requireThat } from '../engine/diagnostics.js';
 
 const installed = new Map();
-export const schemaSets = Object.freeze(['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0']);
+export const schemaSets = Object.freeze(['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0']);
 
 /** Uses only installed schemas. Content never supplies a schema or a code module. */
 export function loadContracts(version = '1.0.0', where) {
