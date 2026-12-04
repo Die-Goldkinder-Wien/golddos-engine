@@ -2,6 +2,7 @@ import { loadContracts } from '../contracts/validate.js';
 import { EngineError, requireThat, diagnostic, ptr } from './diagnostics.js';
 import { parseDocument } from './json.js';
 import { calls, checkDialogue } from './story-content.js';
+import { checkGlb } from './glb.js';
 
 const PATH = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/;
 const kinds = ['game', 'chapter', 'scene', 'profile', 'location', 'event'];
@@ -54,7 +55,8 @@ export async function openPackage(root, options = {}) {
     requireThat(own(definitions, ref), 'REF.MISSING', `Unknown ${ref}.`, source);
   }
   for (const ref of Object.keys(definitions)) {
-    const allowed = manifest.schemaSet === '1.0.0' ? kinds : [...kinds, 'speaker', 'dialogue'];
+    const allowed = manifest.schemaSet === '1.0.0' ? kinds : [...kinds, 'speaker', 'dialogue',
+      ...(manifest.schemaSet==='1.3.0' ? ['animation','view'] : [])];
     requireThat(allowed.includes(ref.split(':')[0]), 'SCHEMA.KIND', `Unsupported definition ${ref}.`, where('manifest.json', null, `/definitions/${ptr(ref)}`));
   }
   reference(manifest.entryGame, 'game', where('manifest.json', null, '/entryGame'));
@@ -83,26 +85,31 @@ export async function openPackage(root, options = {}) {
     throw new EngineError('LOCALE.MISSING', `Missing text key ${key}.`, source);
   }
   text('engine.completed', where(locales.files[locales.default], undefined, '/engine.completed'));
-  function assetRef(ref, source) {
+  function assetRef(ref, source, category='image') {
     requireThat(own(registry, ref), 'REF.MISSING', `Unknown asset ${ref}.`, source);
+    requireThat(!category || registry[ref].category===category,'ASSET.TYPE',`Expected ${category} asset for ${ref}.`,source);
   }
   const assets = new Map();
   async function resolveAsset(ref, source) {
-    assetRef(ref, source);
+    assetRef(ref, source, null);
     if (!assets.has(ref)) assets.set(ref, (async () => {
-      const { variants } = registry[ref];
+      const { variants, category } = registry[ref], extra=category==='image'?{}:{category};
       for (const tag of new Set([language, locales.default, undefined])) {
         for (const v of variants.filter(v => v.language === tag)) {
-          try { return { id: ref, path: v.path, blob: await read(v.path, true), placeholder: false }; }
+          try {
+            const blob=await read(v.path,true);
+            if (category==='model') checkGlb(await blob.arrayBuffer(),where(v.path,ref));
+            return { id: ref, path: v.path, blob, placeholder: false, ...extra };
+          }
           catch (error) { if (error.diagnostic?.code !== 'LOAD.UNAVAILABLE') throw error; }
         }
       }
       if (mode !== 'production') {
         warnings.set(ref, { code: 'ASSET.PLACEHOLDER', category: 'asset', severity: 'warning',
           message: `Using a development placeholder for ${ref}.`, ...where(manifest.assetRegistry, ref, `/${ptr(ref)}/variants`) });
-        return { id: ref, placeholder: true };
+        return { id: ref, placeholder: true, ...extra };
       }
-      throw new EngineError('ASSET.REQUIRED', `No usable production image for ${ref}.`, where(manifest.assetRegistry, ref, `/${ptr(ref)}/variants`));
+      throw new EngineError('ASSET.REQUIRED', `No usable production ${category} for ${ref}.`, where(manifest.assetRegistry, ref, `/${ptr(ref)}/variants`));
     })().catch(error => { assets.delete(ref); throw error; }));
     return assets.get(ref);
   }
@@ -129,6 +136,7 @@ export async function openPackage(root, options = {}) {
       (doc.layers ?? []).forEach((layer, i) => {
         requireThat(!ids.has(layer.id), 'ID.DUPLICATE', 'Duplicate layer ID.', at(ref, `/layers/${i}/id`));
         ids.add(layer.id); assetRef(layer.asset, at(ref, `/layers/${i}/asset`));
+        if (layer.animation) link(layer.animation,'animation',`/layers/${i}/animation`);
       });
     } else if (doc.kind === 'scene') {
       link(doc.location, 'location', '/location');
@@ -139,7 +147,35 @@ export async function openPackage(root, options = {}) {
         requireThat(!ids.has(obj.id), 'ID.DUPLICATE', `Duplicate instance ${obj.id}.`, at(ref, `${path}/id`));
         ids.add(obj.id);
         assetRef(obj.asset, at(ref, `${path}/asset`)); text(obj.label, at(ref, `${path}/label`));
+        if (obj.model) assetRef(obj.model.asset,at(ref,`${path}/model/asset`),'model');
+        if (obj.sprite) {
+          requireThat(!obj.model,'RENDER.CONFLICT','Choose either a sprite or a model for an instance.',at(ref,path));
+          for (const [state,id] of Object.entries(obj.sprite.states)) link(id,'animation',`${path}/sprite/states/${state}`);
+          for (const k of ['initial','speaking']) if (obj.sprite[k]) requireThat(own(obj.sprite.states,obj.sprite[k]),
+            'SPRITE.STATE','Animation state is not declared.',at(ref,`${path}/sprite/${k}`));
+          if (obj.sprite.speaker) link(obj.sprite.speaker,'speaker',`${path}/sprite/speaker`);
+        }
       });
+    } else if (doc.kind==='animation') {
+      doc.frames.forEach((f,i)=>{
+        assetRef(f.asset,at(ref,`/frames/${i}/asset`));
+        (f.parts??[]).forEach((part,j)=>assetRef(part.asset,at(ref,`/frames/${i}/parts/${j}/asset`)));
+      });
+    } else if (doc.kind==='view') {
+      requireThat(own(doc.pages,doc.entry),'REF.MISSING','Unknown view entry page.',at(ref,'/entry'));
+      text(doc.title,at(ref,'/title'));
+      for (const [id,page] of Object.entries(doc.pages)) {
+        const path=`/pages/${id}`, ids=new Set();
+        text(page.text,at(ref,`${path}/text`));
+        if(page.image)assetRef(page.image,at(ref,`${path}/image`));
+        if(page.model)assetRef(page.model.asset,at(ref,`${path}/model/asset`),'model');
+        (page.controls ?? []).forEach((c,i)=>{
+          const p=`${path}/controls/${i}`;
+          requireThat(!ids.has(c.id),'ID.DUPLICATE','Duplicate view control.',at(ref,`${p}/id`));ids.add(c.id);
+          text(c.label,at(ref,`${p}/label`));
+          if(c.next)requireThat(own(doc.pages,c.next),'REF.MISSING','Unknown destination page.',at(ref,`${p}/next`));
+        });
+      }
     } else if (doc.kind === 'speaker') text(doc.name, at(ref, '/name'));
     else if (doc.kind === 'dialogue') {
       checkDialogue(doc, p => at(ref, p), link, text);
@@ -147,10 +183,19 @@ export async function openPackage(root, options = {}) {
     }
     for (const [call, role, path] of calls(doc)) {
       checkCall(call, role, at(ref, path));
-      for (const field of ['event', 'scene', 'dialogue']) if (own(call.params, field)) {
+      for (const field of ['event', 'scene', 'dialogue','view']) if (own(call.params, field)) {
         link(call.params[field], field, `${path}/params/${field}`);
       }
       if (call.type === 'core:feedback') text(call.params.text, at(ref, `${path}/params/text`));
+      if (call.type === 'core:sound') assetRef(call.params.asset,at(ref,`${path}/params/asset`),'audio');
+      if(call.type==='core:together'){
+        const channels=new Set();
+        call.params.actions.forEach((cue,i)=>{
+          const channel=cue.type+(['core:effect','core:animate'].includes(cue.type)?`/${cue.params.target}`:'');
+          requireThat(!channels.has(channel),'SEQUENCE.CONFLICT','Parallel cues must own independent channels.',at(ref,`${path}/params/actions/${i}`));
+          channels.add(channel);
+        });
+      }
     }
   }
   async function definition(ref) {
@@ -178,23 +223,47 @@ export async function openPackage(root, options = {}) {
     Object.keys(profile.flags).forEach(key => flag(chapter, key, at(profileRef, `/flags/${ptr(key)}`)));
     return { chapter, profile };
   }
-  async function prepareScene(chapter, sceneRef) {
+  async function prepareScene(chapter, sceneRef, {preflight=false}={}) {
     requireThat(chapter.scenes.includes(sceneRef), 'REF.MEMBERSHIP', `Scene ${sceneRef} is outside this chapter.`);
     const scene = await definition(sceneRef), location = await definition(scene.location);
-    const library = new Map(), visiting = new Set();
+    const library = new Map(), visiting = new Set(), ids=new Set([location.background]);
+    async function clip(ref) {
+      if(library.has(ref))return;
+      const doc=await definition(ref);
+      for(const f of doc.frames){ids.add(f.asset);for(const part of f.parts??[])ids.add(part.asset);}
+      library.set(ref,doc);
+    }
+    for(const layer of location.layers ?? []) {
+      ids.add(layer.asset); if(layer.animation)await clip(layer.animation);
+    }
+    for(const obj of scene.objects) {
+      ids.add(obj.asset); if(obj.model)ids.add(obj.model.asset);
+      if(obj.sprite) {
+        for(const ref of Object.values(obj.sprite.states))await clip(ref);
+        if(obj.sprite.speaker)library.set(obj.sprite.speaker,await definition(obj.sprite.speaker));
+      }
+    }
     async function prepare(ref, doc) {
       if (library.has(ref)) return;
       visiting.add(ref);
       if (doc.kind === 'dialogue') {
         for (const node of Object.values(doc.nodes)) library.set(node.speaker, await definition(node.speaker));
+      } else if(doc.kind==='view') {
+        for(const page of Object.values(doc.pages)){if(page.image)ids.add(page.image);if(page.model)ids.add(page.model.asset);}
       }
       for (const [call, , path] of calls(doc)) {
         const p = call.params;
         if (own(p, 'key')) flag(chapter, p.key, at(ref, `${path}/params/key`));
         if (p.scene) requireThat(chapter.scenes.includes(p.scene), 'REF.MEMBERSHIP', 'Exit target is outside this chapter.', at(ref, `${path}/params/scene`));
-        if (p.target) requireThat(scene.objects.some(o => o.id === p.target && o.x >= 0 && o.x <= location.width && o.y >= 0 && o.y <= location.height),
+        if (call.type==='core:focus') requireThat(scene.objects.some(o => o.id === p.target && o.x >= 0 && o.x <= location.width && o.y >= 0 && o.y <= location.height),
           'FOCUS.TARGET', 'Focus target must have an anchor inside the active location.', at(ref, `${path}/params/target`));
-        const child = p.event ?? p.dialogue;
+        if (call.type==='core:animate' || call.type==='core:effect') {
+          const obj=scene.objects.find(o=>o.id===p.target);
+          requireThat(obj,'ANIMATION.TARGET','Unknown scene instance.',at(ref,`${path}/params/target`));
+          if(call.type==='core:animate') requireThat(obj.sprite && own(obj.sprite.states,p.state),'SPRITE.STATE','Unknown target animation state.',at(ref,`${path}/params/state`));
+        }
+        if(call.type==='core:sound')ids.add(p.asset);
+        const child = p.event ?? p.dialogue ?? p.view;
         if (child) {
           requireThat(!visiting.has(child), 'SEQUENCE.CYCLE', 'Recursive action invocation.', at(ref, path));
           await prepare(child, await definition(child));
@@ -204,8 +273,15 @@ export async function openPackage(root, options = {}) {
     }
     await prepare(sceneRef, scene);
     const media = new Map();
-    const ids = [location.background, ...(location.layers ?? []).map(l => l.asset), ...scene.objects.map(o => o.asset)];
-    await Promise.all([...new Set(ids)].map(async id => media.set(id, await resolveAsset(id))));
+    await Promise.all([...ids].map(async id=>{
+      try{media.set(id,await resolveAsset(id));}
+      catch(error){
+        // A broken enhancement must never hide a valid authored 2D alternative in play.
+        if(preflight || registry[id].category!=='model' || !(error instanceof EngineError))throw error;
+        warnings.set(id,{...diagnostic(error),severity:'warning'});
+        media.set(id,{id,category:'model',unavailable:true});
+      }
+    }));
     return { scene, location, library, media };
   }
   async function gameplaySignature() {
@@ -233,7 +309,7 @@ export async function validatePackage(root, options = {}) {
     for (const ref of pkg.game.chapters) {
       const { chapter } = await pkg.entry(ref);
       for (const profile of chapter.profiles) await pkg.entry(ref, profile);
-      for (const scene of chapter.scenes) pkg.retainMedia((await pkg.prepareScene(chapter, scene)).media);
+      for (const scene of chapter.scenes) pkg.retainMedia((await pkg.prepareScene(chapter, scene,{preflight:true})).media);
     }
     report.diagnostics.push(...pkg.diagnostics()); report.status = 'passed';
   } catch (error) { report.status = 'failed'; report.diagnostics.push(diagnostic(error)); }

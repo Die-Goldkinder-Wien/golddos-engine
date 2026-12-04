@@ -6,7 +6,7 @@ import { sceneSuspension } from './suspension.js';
 
 /** Same lifecycle for production, isolated preview and headless tests. */
 export function createEngine({ open = openPackage, presentation, mode = 'production', language } = {}) {
-  let active, busy = false, generation = 0, job, prompt, homeToken;
+  let active, busy = false, generation = 0, job, prompt, overlay, homeToken;
   const trace = [];
   function record(type, ref) {
     trace.push({ type, ref, generation, stateSequence: active.state.inspect().sequence });
@@ -127,15 +127,40 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
         view?.dialogue?.(line,respond,cancel);
       });
     }
+    function openView(page) {
+      signal.throwIfAborted();
+      requireThat(view?.inspection,'VIEW.UNAVAILABLE','This action requires an interactive view.');
+      return new Promise((resolve,reject)=>{
+        const release=ctx.gate.acquire();
+        overlay=page;
+        function settle(fn,arg) {
+          if(overlay!==page)return;
+          overlay=undefined;signal.removeEventListener('abort',abort);
+          try{view.inspection(null);}finally{release();fn(arg);}
+        }
+        const abort=()=>settle(reject,signal.reason);
+        const respond=id=>{
+          if(overlay!==page||signal.aborted||ctx.gate.count!==1)return false;
+          if(page.choices.length?!page.choices.some(c=>c.id===id):id!==null)return false;
+          settle(resolve,id);return true;
+        };
+        signal.addEventListener('abort',abort,{once:true});
+        try{view.inspection(page,respond,cancel);}catch(error){settle(reject,error);}
+      });
+    }
     job = owner;
     try {
       changed();
       const {destination,outcome} = await playAction(obj.action, { state, library:prepared.library, text:pkg.text,
-        record:(type,ref)=>{ if (active === ctx) record(type,ref); }, changed, signal, ask, wait:()=>ctx.gate.wait(signal), chapter:`chapter:${chapter.id}`,
-        focus:params=>{
+        record:(type,ref)=>{ if (active === ctx) record(type,ref); }, changed, signal, ask, wait:scope=>ctx.gate.wait(scope), chapter:`chapter:${chapter.id}`,
+        focus:(params,scope)=>{
           requireThat(view?.focus,'FOCUS.UNAVAILABLE','This sequence requires a camera completion signal.');
-          return view.focus(params,signal);
-        }, feedback:message=>view?.feedback?.(message),
+          return view.focus(params,scope);
+        }, feedback:message=>view?.feedback?.(message), openView,
+        present:(method,p,scope)=>{
+          requireThat(view?.[method],'RENDER.UNAVAILABLE',`This action requires ${method} presentation.`);
+          return view[method](p,scope);
+        },
         stageScene:scene=>stage(pkg,chapter,profile,scene,state) });
       if (signal.aborted) { destination?.view?.dispose(); signal.throwIfAborted(); }
       if (destination) { activate(destination,false,owner); return 'active'; }
@@ -147,6 +172,7 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
   }
   function inspect() {
     return { ...status(), state: active?.state.inspect() ?? null, events: structuredClone(trace), dialogue: structuredClone(prompt?.line ?? null),
+      view:structuredClone(overlay??null), rendering:active?.view?.rendering?.()??'2d',
       diagnostics: active?.pkg.diagnostics() ?? [], enabled: active ? viewState(active).enabled : [], assets: active ? [...active.prepared.media.values()]
         .map(({ id, path, placeholder }) => ({ id, path, placeholder })) : [] };
   }

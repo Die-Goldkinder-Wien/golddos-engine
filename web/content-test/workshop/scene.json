@@ -1,0 +1,13 @@
+{
+  "kind":"scene","id":"bench","title":"scene.title","location":"location:workshop",
+  "objects":[
+    {"id":"keeper","asset":"asset:figure","label":"action.talk","x":235,"y":338,"width":122,"height":168,
+      "sprite":{"initial":"idle","states":{"idle":"animation:idle","wave":"animation:wave","talk":"animation:speak"},"speaker":"speaker:keeper","speaking":"talk"},
+      "action":{"type":"core:run-event","params":{"event":"event:show"}}},
+    {"id":"prism","asset":"asset:front","label":"action.inspect","x":585,"y":301,"width":112,"height":110,"model":{"asset":"asset:prism","yaw":28,"pitch":-12},
+      "action":{"type":"core:run-event","params":{"event":"event:inspect"}}},
+    {"id":"signal","asset":"asset:lamps","label":"action.finish","x":760,"y":260,"width":75,"height":75,
+      "sprite":{"initial":"ready","states":{"ready":"animation:lamp","pulse":"animation:signal"}},
+      "when":{"type":"core:flag","params":{"key":"marked","value":true}},"action":{"type":"core:open-view","params":{"view":"view:console"}}}
+  ]
+}

@@ -2,5 +2,11 @@
   "title":"Hauptmenü","open":"Spielmenü","paused":"Spiel pausiert","start":"Spiel starten",
   "resume":"Fortsetzen","chapters":"Kapitel wählen","restart":"Kapitel neu starten","actions":"Aktionen",
   "fullscreen":"Vollbild einschalten","windowed":"Vollbild verlassen","back":"Zurück","confirm":"Neu beginnen",
-  "discard":"Der aktuelle Kapitelverlauf wird verworfen.","loading":"Wird geladen …"
+  "discard":"Der aktuelle Kapitelverlauf wird verworfen.","loading":"Wird geladen …",
+  "graphics.full":"3D-Darstellung aktiv","graphics.unsupported":"WebGL ist nicht verfügbar. Objekte werden in 2D gezeigt; alle Spielaktionen bleiben verfügbar.",
+  "graphics.lost":"3D-Kontext verloren. Das Spiel läuft mit 2D-Ansichten weiter.","graphics.failed":"3D-Darstellung fehlgeschlagen. Das Spiel läuft in 2D weiter.",
+  "graphics.asset":"Ein 3D-Modell ist nicht verfügbar. Die alternative Ansicht bleibt spielbar.",
+  "graphics.simplified":"Um das Spiel flüssig zu halten, wurden Umgebungsanimationen und Partikel reduziert.",
+  "soundUnavailable":"Ton konnte nicht wiedergegeben werden.","viewDone":"Ansicht schließen","viewCancel":"Abbrechen",
+  "turnLeft":"Links drehen","turnRight":"Rechts drehen","tiltUp":"Nach oben kippen","tiltDown":"Nach unten kippen","zoomIn":"Vergrößern","zoomOut":"Verkleinern"
 }

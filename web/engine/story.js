@@ -1,12 +1,12 @@
 import { requireThat } from './diagnostics.js';
 
 /** One scene-owned invocation. Event transactions span nested steps and user/presentation waits. */
-export async function playAction(first, { state, library, text, record, changed, signal, ask, focus, feedback, stageScene, chapter, wait }) {
+export async function playAction(first, { state, library, text, record, changed, signal, ask, focus, feedback, stageScene, chapter, wait, present, openView }) {
   let destination;
   const check = () => signal.throwIfAborted();
-  async function checkpoint() {
-    for (let held; (held = wait());) await held;
-    check();
+  async function checkpoint(scope=signal) {
+    for (let held; (held = wait(scope));) await held;
+    scope.throwIfAborted();
   }
   function commit(tx, ref) {
     check();
@@ -42,7 +42,7 @@ export async function playAction(first, { state, library, text, record, changed,
         await checkpoint();
         const node = doc.nodes[current];
         const options = node.choices?.filter(c => (frame?.tx ?? state).allows(c.when)) ?? [];
-        const choiceId = await ask({ ref, node:current, speaker:text(library.get(node.speaker).name), text:text(node.text),
+        const choiceId = await ask({ ref, node:current, speakerRef:node.speaker, speaker:text(library.get(node.speaker).name), text:text(node.text),
           choices:options.map(c=>({id:c.id,label:text(c.label)})) });
         await checkpoint();
         const choice = options.find(c=>c.id === choiceId);
@@ -55,12 +55,48 @@ export async function playAction(first, { state, library, text, record, changed,
       record('dialogue.completed',ref);
     } catch (error) { record(signal.aborted ? 'dialogue.cancelled' : 'dialogue.failed', ref); throw error; }
   }
+  async function interactiveView(ref,frame) {
+    const doc=library.get(ref);
+    let id=doc.entry;
+    record('view.opened',ref);
+    try {
+      while(id && !destination){
+        await checkpoint();
+        const page=doc.pages[id], choices=(page.controls??[]).filter(c=>(frame?.tx??state).allows(c.when));
+        const response=await openView({ref,page:id,title:text(doc.title),text:text(page.text),image:page.image,model:page.model,
+          choices:choices.map(c=>({id:c.id,label:text(c.label)}))});
+        await checkpoint();
+        const choice=choices.find(c=>c.id===response);
+        requireThat(choices.length?!!choice:response===null,'VIEW.CHOICE','Unavailable view control.');
+        if(choice){record('view.choice',`${ref}/${id}/${choice.id}`);await steps(choice.steps,frame);}
+        id=choice?.next;
+      }
+      record(destination?'view.exited':'view.completed',ref);
+    } catch(error){record(signal.aborted?'view.cancelled':'view.failed',ref);throw error;}
+  }
+  async function cue(type,params,scope) {
+    scope.throwIfAborted();
+    if(type==='core:focus')await focus(params,scope);
+    else await present(type.slice(5),params,scope);
+    scope.throwIfAborted();await checkpoint(scope);
+    record(type==='core:focus'?'camera.focused':`${type.slice(5)}.completed`,params.target??params.asset);
+  }
+  async function together(actions) {
+    const group=new AbortController(), abort=()=>group.abort(signal.reason);
+    signal.addEventListener('abort',abort,{once:true});
+    const running=actions.map(c=>cue(c.type,c.params,group.signal));
+    try { await Promise.all(running); }
+    catch(error){group.abort(error);await Promise.allSettled(running);throw error;}
+    finally{signal.removeEventListener('abort',abort);}
+  }
   async function action({type,params:p}, frame) {
     check();
     switch (type) {
       case 'core:run-event': return event(p.event,frame);
       case 'core:dialogue': return dialogue(p.dialogue,frame);
-      case 'core:focus': await focus(p); await checkpoint(); record('camera.focused',p.target); break;
+      case 'core:open-view': return interactiveView(p.view,frame);
+      case 'core:together': return together(p.actions);
+      case 'core:animate': case 'core:effect': case 'core:sound': case 'core:focus': return cue(type,p,signal);
       case 'core:feedback': feedback(text(p.text)); break;
       case 'core:transition': destination = await stageScene(p.scene); check(); break;
       case 'core:set-flag': {

@@ -1,0 +1,9 @@
+{"kind":"view","id":"console","title":"console.title","entry":"input","pages":{
+  "input":{"text":"console.input","controls":[
+    {"id":"one","label":"console.one","next":"retry"},
+    {"id":"two","label":"console.two","next":"matched"},
+    {"id":"help","label":"console.help","steps":[{"type":"core:open-view","params":{"view":"view:manual"}}],"next":"input"}
+  ]},
+  "retry":{"text":"console.retry","controls":[{"id":"again","label":"console.again","next":"input"}]},
+  "matched":{"text":"console.matched","controls":[{"id":"send","label":"console.send","steps":[{"type":"core:complete-chapter","params":{}}]}]}
+}}

@@ -1,0 +1,13 @@
+{
+  "game.title":"Die Signalwerkstatt","chapter.title":"Das Lichtzeichen","scene.title":"Am Werktisch","speaker.keeper":"Mira",
+  "action.talk":"Mira ansprechen","action.inspect":"Prisma untersuchen","action.finish":"Signal bestätigen",
+  "line.hint":"Wenn die Lampe pulsiert, prüfe die Rückseite des Prismas. Dort ist das richtige Lichtzeichen eingraviert.",
+  "view.title":"Das Prisma","view.front":"Ein dreikantiges Stück Glas. An der Unterseite ist eine Markierung.",
+  "view.reverse":"Markierung ansehen","view.back":"Zwei goldene Striche: Das ist das Zeichen für die Signallampe.",
+  "view.note":"Zeichen merken","view.return":"Zur Vorderseite","engine.next":"Weiter","engine.cancel":"Gespräch abbrechen","engine.completed":"Das Signal leuchtet. Kapitel abgeschlossen.",
+  "console.title":"Signalpult","console.input":"Wie viele Lichtimpulse sollen gesendet werden?",
+  "console.one":"Ein Impuls","console.two":"Zwei Impulse","console.help":"Anleitung lesen",
+  "console.retry":"Dieses Muster passt nicht zur Gravur.","console.again":"Erneut versuchen",
+  "console.matched":"Das Muster passt.","console.send":"Signal senden","manual.title":"Kurzanleitung",
+  "manual.help":"Jeder Strich auf der Rückseite des Prismas steht für einen Lichtimpuls."
+}

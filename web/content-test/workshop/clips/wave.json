@@ -1,0 +1,6 @@
+{"kind":"animation","id":"wave","frames":[
+  {"asset":"asset:figure","rect":[0,0,64,88],"ms":200,"parts":[{"asset":"asset:sleeve","x":79,"y":82,"width":47,"height":16,"rotation":-20}]},
+  {"asset":"asset:figure","rect":[64,0,64,88],"ms":200,"parts":[{"asset":"asset:sleeve","x":79,"y":82,"width":47,"height":16,"rotation":-68}]},
+  {"asset":"asset:figure","rect":[0,0,64,88],"ms":200,"parts":[{"asset":"asset:sleeve","x":79,"y":82,"width":47,"height":16,"rotation":-35}]},
+  {"asset":"asset:figure","rect":[64,0,64,88],"ms":240,"parts":[{"asset":"asset:sleeve","x":79,"y":82,"width":47,"height":16,"rotation":-65}]}
+]}

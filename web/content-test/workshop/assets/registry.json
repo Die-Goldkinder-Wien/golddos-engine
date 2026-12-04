@@ -1,0 +1,10 @@
+{
+  "asset:room":{"category":"image","variants":[{"path":"assets/workshop.svg"}]},
+  "asset:figure":{"category":"image","variants":[{"path":"assets/figure.svg"}]},
+  "asset:sleeve":{"category":"image","variants":[{"path":"assets/sleeve.svg"}]},
+  "asset:lamps":{"category":"image","variants":[{"path":"assets/lamps.svg"}]},
+  "asset:front":{"category":"image","variants":[{"path":"assets/front.svg"}]},
+  "asset:back":{"category":"image","variants":[{"path":"assets/back.svg"}]},
+  "asset:prism":{"category":"model","variants":[{"path":"assets/prism.glb"}]},
+  "asset:chime":{"category":"audio","variants":[{"path":"assets/chime.wav"}]}
+}

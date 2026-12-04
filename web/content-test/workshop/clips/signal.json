@@ -1,0 +1,1 @@
+{"kind":"animation","id":"signal","frames":[{"asset":"asset:lamps","rect":[80,0,40,40],"ms":220},{"asset":"asset:lamps","rect":[0,0,40,40],"ms":150},{"asset":"asset:lamps","rect":[80,0,40,40],"ms":300}]}

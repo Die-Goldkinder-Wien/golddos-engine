@@ -1,7 +1,7 @@
 import { requireThat } from './diagnostics.js';
 
 // One walk for schema/capability validation, reference discovery and contextual checks.
-export function* calls(doc) {
+function* topCalls(doc) {
   function* steps(list, path) {
     for (const [i, step] of (list ?? []).entries()) {
       if (step.when) yield [step.when, 'condition', `${path}/${i}/when`];
@@ -25,6 +25,24 @@ export function* calls(doc) {
       }
     }
     yield* steps(doc.onComplete, '/onComplete');
+  } else if (doc.kind === 'view') {
+    for (const [id,page] of Object.entries(doc.pages)) {
+      for (const [i,c] of (page.controls ?? []).entries()) {
+        const path=`/pages/${id}/controls/${i}`;
+        if (c.when) yield [c.when,'condition',`${path}/when`];
+        yield* steps(c.steps,`${path}/steps`);
+      }
+    }
+  }
+}
+
+export function* calls(doc) {
+  for(const entry of topCalls(doc)){
+    yield entry;
+    const [call,,path]=entry;
+    if(call.type==='core:together'){
+      for(const [i,cue] of call.params.actions.entries())yield [cue,'action',`${path}/params/actions/${i}`];
+    }
   }
 }
 

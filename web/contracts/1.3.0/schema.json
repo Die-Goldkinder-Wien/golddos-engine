@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://golddos.invalid/contracts/1.3.0/schema.json",
+  "title": "GoldDOS Engine scene animation, models and interactive views",
+  "$defs": {
+    "slug": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "revision": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" },
+    "path": { "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$" },
+    "ref": { "type": "string", "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$" },
+    "key": { "type": "string", "pattern": "^[a-z][a-z0-9.-]*$" },
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "flags": { "type": "object", "propertyNames": { "$ref": "#/$defs/slug" }, "additionalProperties": { "type": "boolean" } },
+    "refs": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/ref" }, "minItems": 1 },
+    "empty": { "type": "object", "additionalProperties": false },
+    "manifest": {
+      "type": "object", "additionalProperties": false,
+      "required": ["packageId","packageVersion","revision","schemaSet","requires","entryGame","definitions","assetRegistry","locales"],
+      "properties": {
+        "packageId": { "$ref": "#/$defs/slug" }, "packageVersion": { "type": "string", "minLength": 1 },
+        "revision": { "$ref": "#/$defs/revision" }, "schemaSet": { "type": "string" },
+        "requires": {
+          "type": "object", "additionalProperties": false, "required": ["major","minMinor","capabilities"],
+          "properties": {
+            "major": { "type": "integer", "minimum": 1 }, "minMinor": { "type": "integer", "minimum": 0 },
+            "capabilities": { "type": "object", "propertyNames": { "$ref": "#/$defs/ref" }, "additionalProperties": { "type": "integer", "minimum": 1 } }
+          }
+        },
+        "entryGame": { "$ref": "#/$defs/ref" },
+        "definitions": { "type": "object", "propertyNames": { "$ref": "#/$defs/ref" }, "additionalProperties": { "$ref": "#/$defs/path" } },
+        "assetRegistry": { "$ref": "#/$defs/path" },
+        "locales": {
+          "type": "object", "additionalProperties": false, "required": ["default","files"],
+          "properties": { "default": { "type": "string" }, "files": { "type": "object", "minProperties": 1, "additionalProperties": { "$ref": "#/$defs/path" } } }
+        }
+      }
+    },
+    "game": {
+      "type": "object", "additionalProperties": false, "required": ["kind","id","chapters","entryChapter"],
+      "properties": { "kind": { "const": "game" }, "id": { "$ref": "#/$defs/slug" }, "title": { "$ref": "#/$defs/key" }, "chapters": { "$ref": "#/$defs/refs" }, "entryChapter": { "$ref": "#/$defs/ref" }, "hud": { "$ref": "#/$defs/hud" } }
+    },
+    "chapter": {
+      "type": "object", "additionalProperties": false, "required": ["kind","id","scenes","entryScene","profiles","entryProfile","flags"],
+      "properties": {
+        "kind": { "const": "chapter" }, "id": { "$ref": "#/$defs/slug" }, "scenes": { "$ref": "#/$defs/refs" }, "entryScene": { "$ref": "#/$defs/ref" },
+        "profiles": { "$ref": "#/$defs/refs" }, "entryProfile": { "$ref": "#/$defs/ref" }, "flags": { "$ref": "#/$defs/flags" },
+        "playerAccessible": { "type": "boolean", "default": true }, "title": { "$ref": "#/$defs/key" }
+      }
+    },
+    "profile": {
+      "type": "object", "additionalProperties": false, "required": ["kind","id","chapter","scene","flags"],
+      "properties": { "kind": { "const": "profile" }, "id": { "$ref": "#/$defs/slug" }, "chapter": { "$ref": "#/$defs/ref" }, "scene": { "$ref": "#/$defs/ref" }, "flags": { "$ref": "#/$defs/flags" } }
+    },
+    "location": {
+      "type": "object", "additionalProperties": false, "required": ["kind","id","width","height","background"],
+      "properties": { "kind": { "const": "location" }, "id": { "$ref": "#/$defs/slug" }, "width": { "$ref": "#/$defs/positive" }, "height": { "$ref": "#/$defs/positive" }, "background": { "$ref": "#/$defs/ref" }, "layers": { "type": "array", "items": { "$ref": "#/$defs/layer" } } }
+    },
+    "runEvent": { "type": "object", "additionalProperties": false, "required": ["event"], "properties": { "event": { "$ref": "#/$defs/ref" } } },
+    "transition": { "type": "object", "additionalProperties": false, "required": ["scene"], "properties": { "scene": { "$ref": "#/$defs/ref" } } },
+    "setFlag": {
+      "type": "object", "additionalProperties": false, "required": ["key","value"],
+      "properties": { "key": { "$ref": "#/$defs/slug" }, "value": { "type": "boolean" } }
+    },
+    "call": {
+      "type": "object", "additionalProperties": false, "required": ["type","params"],
+      "properties": { "type": { "$ref": "#/$defs/ref" }, "params": { "type": "object" } }
+    },
+    "event": {
+      "type": "object", "additionalProperties": false, "required": ["kind","id","once"],
+      "oneOf": [{ "required": ["effects"] }, { "required": ["steps"] }],
+      "properties": { "kind": { "const": "event" }, "id": { "$ref": "#/$defs/slug" }, "once": { "type": "boolean" }, "effects": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/call" } }, "steps": { "$ref": "#/$defs/steps" } }
+    },
+    "steps": {
+      "type": "array", "minItems": 1, "items": {
+        "type": "object", "additionalProperties": false, "required": ["type","params"],
+        "properties": { "type": { "$ref": "#/$defs/ref" }, "params": { "type": "object" }, "when": { "$ref": "#/$defs/call" } }
+      }
+    },
+    "startDialogue": { "type": "object", "additionalProperties": false, "required": ["dialogue"], "properties": { "dialogue": { "$ref": "#/$defs/ref" } } },
+    "feedback": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": { "text": { "$ref": "#/$defs/key" } } },
+    "focus": { "type": "object", "additionalProperties": false, "required": ["target"], "properties": { "target": { "$ref": "#/$defs/slug" }, "durationMs": { "type": "integer", "minimum": 0, "maximum": 3000 } } },
+    "speaker": { "type": "object", "additionalProperties": false, "required": ["kind","id","name"], "properties": { "kind": { "const": "speaker" }, "id": { "$ref": "#/$defs/slug" }, "name": { "$ref": "#/$defs/key" } } },
+    "dialogue": {
+      "type": "object", "additionalProperties": false, "required": ["kind","id","entry","nodes"],
+      "properties": {
+        "kind": { "const": "dialogue" }, "id": { "$ref": "#/$defs/slug" }, "entry": { "$ref": "#/$defs/slug" }, "onComplete": { "$ref": "#/$defs/steps" },
+        "nodes": { "type": "object", "minProperties": 1, "propertyNames": { "$ref": "#/$defs/slug" }, "additionalProperties": {
+          "type": "object", "additionalProperties": false, "required": ["speaker","text"], "not": { "required": ["next","choices"] },
+          "properties": { "speaker": { "$ref": "#/$defs/ref" }, "text": { "$ref": "#/$defs/key" }, "next": { "$ref": "#/$defs/slug" },
+            "choices": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["id","label"],
+              "properties": { "id": { "$ref": "#/$defs/slug" }, "label": { "$ref": "#/$defs/key" }, "when": { "$ref": "#/$defs/call" }, "steps": { "$ref": "#/$defs/steps" }, "next": { "$ref": "#/$defs/slug" } }
+            } }
+          }
+        } }
+      }
+    },
+    "layer": {
+      "type": "object", "additionalProperties": false, "required": ["id","asset","x","y","width","height","layer"],
+      "properties": { "id": { "$ref": "#/$defs/slug" }, "asset": { "$ref": "#/$defs/ref" }, "x": { "type": "number" }, "y": { "type": "number" },
+        "width": { "$ref": "#/$defs/positive" }, "height": { "$ref": "#/$defs/positive" }, "layer": { "type": "integer" },
+        "parallax": { "type": "number", "minimum": 0, "maximum": 2, "default": 1 }, "animation": { "$ref": "#/$defs/ref" } }
+    },
+    "color": { "type": "string", "pattern": "^#[a-fA-F0-9]{6}$" },
+    "hudLayout": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "title": { "enum": ["above","below","hidden"] }, "controls": { "enum": ["above","below","menu"] },
+        "status": { "enum": ["above","below"] }, "menuSide": { "enum": ["start","end"] },
+        "dialogue": { "enum": ["above","below"] }, "hideControlsWhenBusy": { "type": "boolean" }
+      }
+    },
+    "hud": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "controls": { "enum": ["above","below"] }, "dialogue": { "enum": ["above","below"] },
+        "font": { "enum": ["system-ui","serif","monospace"] }, "surface": { "$ref": "#/$defs/color" },
+        "text": { "$ref": "#/$defs/color" }, "accent": { "$ref": "#/$defs/color" },
+        "layout": { "$ref": "#/$defs/hudLayout" }, "compactLayout": { "$ref": "#/$defs/hudLayout" },
+        "menu": { "type": "object", "additionalProperties": false, "properties": {
+          "icon": { "type": "string", "maxLength": 8 },
+          "items": { "type": "array", "uniqueItems": true, "items": { "enum": ["chapters","restart","fullscreen"] } }
+        } }
+      }
+    },
+    "point": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } },
+    "region": {
+      "oneOf": [
+        { "type": "object", "required": ["x","y","width","height"], "additionalProperties": false, "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "width": { "$ref": "#/$defs/positive" }, "height": { "$ref": "#/$defs/positive" } } },
+        { "type": "object", "required": ["polygon"], "additionalProperties": false, "properties": { "polygon": { "type": "array", "minItems": 3, "items": { "$ref": "#/$defs/point" } } } }
+      ]
+    },
+    "object": {
+      "type": "object", "additionalProperties": false, "required": ["id","x","y","width","height","asset","label","action"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" }, "x": { "type": "number" }, "y": { "type": "number" },
+        "width": { "$ref": "#/$defs/positive" }, "height": { "$ref": "#/$defs/positive" },
+        "anchor": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 1 }, "default": [0.5,1] },
+        "scale": { "$ref": "#/$defs/positive", "default": 1 }, "rotation": { "type": "number", "default": 0 },
+        "layer": { "type": "integer", "default": 0 }, "depth": { "type": "number" }, "hitPriority": { "type": "integer", "default": 0 },
+        "region": { "$ref": "#/$defs/region" }, "label": { "$ref": "#/$defs/key" }, "asset": { "$ref": "#/$defs/ref" },
+        "action": { "$ref": "#/$defs/call" }, "when": { "$ref": "#/$defs/call" },
+        "sprite": { "$ref": "#/$defs/sprite" }, "model": { "$ref": "#/$defs/model" }
+      }
+    },
+    "model": {
+      "type":"object", "additionalProperties":false, "required":["asset"],
+      "properties":{"asset":{"$ref":"#/$defs/ref"}, "yaw":{"type":"number"}, "pitch":{"type":"number","minimum":-85,"maximum":85}}
+    },
+    "animation": {
+      "type":"object", "additionalProperties":false, "required":["kind","id","frames"],
+      "properties":{"kind":{"const":"animation"},"id":{"$ref":"#/$defs/slug"},
+        "frames":{"type":"array","minItems":1,"maxItems":256,"items":{
+          "type":"object","additionalProperties":false,"required":["asset","ms"],
+          "properties":{"asset":{"$ref":"#/$defs/ref"},"ms":{"type":"integer","minimum":16,"maximum":10000},
+            "rect":{"$ref":"#/$defs/frameRect"},"parts":{"type":"array","maxItems":32,"items":{"$ref":"#/$defs/cutout"}}}
+        }}
+      }
+    },
+    "frameRect":{"type":"array","minItems":4,"maxItems":4,"prefixItems":[{"type":"integer","minimum":0},{"type":"integer","minimum":0},{"type":"integer","minimum":1},{"type":"integer","minimum":1}]},
+    "cutout":{
+      "type":"object","additionalProperties":false,"required":["asset","x","y","width","height"],
+      "properties":{"asset":{"$ref":"#/$defs/ref"},"rect":{"$ref":"#/$defs/frameRect"},"x":{"type":"number"},"y":{"type":"number"},
+        "width":{"$ref":"#/$defs/positive"},"height":{"$ref":"#/$defs/positive"},"rotation":{"type":"number"}}
+    },
+    "sprite": {
+      "type":"object","additionalProperties":false,"required":["initial","states"],
+      "dependentRequired":{"speaker":["speaking"],"speaking":["speaker"]},
+      "properties":{"initial":{"$ref":"#/$defs/slug"},"speaker":{"$ref":"#/$defs/ref"},"speaking":{"$ref":"#/$defs/slug"},
+        "states":{"type":"object","minProperties":1,"propertyNames":{"$ref":"#/$defs/slug"},"additionalProperties":{"$ref":"#/$defs/ref"}}}
+    },
+    "animate": {
+      "type":"object","additionalProperties":false,"required":["target","state"],
+      "properties":{"target":{"$ref":"#/$defs/slug"},"state":{"$ref":"#/$defs/slug"},"mode":{"enum":["once","loop","hold"]}}
+    },
+    "effect": {
+      "type":"object","additionalProperties":false,"required":["target","style","durationMs"],
+      "properties":{"target":{"$ref":"#/$defs/slug"},"style":{"enum":["spark","fade"]},"color":{"$ref":"#/$defs/color"},"durationMs":{"type":"integer","minimum":1,"maximum":4000}}
+    },
+    "sound": {
+      "type":"object","additionalProperties":false,"required":["asset"],
+      "properties":{"asset":{"$ref":"#/$defs/ref"},"volume":{"type":"number","minimum":0,"maximum":1}}
+    },
+    "together":{
+      "type":"object","additionalProperties":false,"required":["actions"],
+      "properties":{"actions":{"type":"array","minItems":2,"maxItems":16,"items":{
+        "type":"object","additionalProperties":false,"required":["type","params"],
+        "properties":{"type":{"enum":["core:animate","core:effect","core:sound","core:focus"]},"params":{"type":"object"}}
+      }}}
+    },
+    "openView": {"type":"object","additionalProperties":false,"required":["view"],"properties":{"view":{"$ref":"#/$defs/ref"}}},
+    "view": {
+      "type":"object","additionalProperties":false,"required":["kind","id","title","entry","pages"],
+      "properties":{"kind":{"const":"view"},"id":{"$ref":"#/$defs/slug"},"title":{"$ref":"#/$defs/key"},"entry":{"$ref":"#/$defs/slug"},
+        "pages":{"type":"object","minProperties":1,"propertyNames":{"$ref":"#/$defs/slug"},"additionalProperties":{
+          "type":"object","additionalProperties":false,"required":["text"],"dependentRequired":{"model":["image"]},
+          "properties":{"text":{"$ref":"#/$defs/key"},"image":{"$ref":"#/$defs/ref"},"model":{"$ref":"#/$defs/model"},
+            "controls":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","label"],
+              "properties":{"id":{"$ref":"#/$defs/slug"},"label":{"$ref":"#/$defs/key"},"when":{"$ref":"#/$defs/call"},"next":{"$ref":"#/$defs/slug"},"steps":{"$ref":"#/$defs/steps"}}}}
+          }
+        }}
+      }
+    },
+    "scene": {
+      "type": "object", "additionalProperties": false, "required": ["kind","id","title","location","objects"],
+      "properties": { "kind": { "const": "scene" }, "id": { "$ref": "#/$defs/slug" }, "title": { "$ref": "#/$defs/key" }, "location": { "$ref": "#/$defs/ref" }, "objects": { "type": "array", "items": { "$ref": "#/$defs/object" } } }
+    },
+    "assets": {
+      "type": "object", "propertyNames": { "pattern": "^asset:[a-z][a-z0-9-]*$" },
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["category","variants"],
+        "properties": { "category": { "enum": ["image","audio","model"] }, "variants": { "type": "array", "items": { "type": "object", "required": ["path"], "additionalProperties": false, "properties": { "path": { "$ref": "#/$defs/path" }, "language": { "type": "string" } } } } }
+      }
+    },
+    "strings": { "type": "object", "propertyNames": { "$ref": "#/$defs/key" }, "additionalProperties": { "type": "string" } }
+  }
+}

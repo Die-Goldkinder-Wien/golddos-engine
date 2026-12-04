@@ -1,0 +1,5 @@
+{"kind":"event","id":"inspect","once":false,"steps":[
+  {"type":"core:focus","params":{"target":"prism"}},
+  {"type":"core:effect","params":{"target":"prism","style":"spark","durationMs":380}},
+  {"type":"core:open-view","params":{"view":"view:prism"}}
+]}

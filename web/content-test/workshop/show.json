@@ -1,0 +1,12 @@
+{"kind":"event","id":"show","once":false,"steps":[
+  {"type":"core:focus","params":{"target":"keeper"}},
+  {"type":"core:animate","params":{"target":"keeper","state":"wave"}},
+  {"type":"core:focus","params":{"target":"signal"}},
+  {"type":"core:together","params":{"actions":[
+    {"type":"core:animate","params":{"target":"signal","state":"pulse"}},
+    {"type":"core:effect","params":{"target":"signal","style":"spark","durationMs":550}},
+    {"type":"core:sound","params":{"asset":"asset:chime","volume":0.35}}
+  ]}},
+  {"type":"core:focus","params":{"target":"keeper"}},
+  {"type":"core:dialogue","params":{"dialogue":"dialogue:intro"}}
+]}

@@ -49,12 +49,13 @@ export function configureHud(panel,title,canvas,controls,status,pkg,label,onErro
       window.addEventListener('keydown',e=>{
         // Native dialog cancel handles Escape on the topmost dialog.
         if(e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey)return;
-        if(e.key.toLowerCase()==='p' || (e.key==='Escape' && !dialogue.open && !menu.open)){
+        if(e.key.toLowerCase()==='p' || (e.key==='Escape' && !panel.querySelector('dialog[open]'))){
           e.preventDefault();if(menu.open)page?.back();else open();
         }
       },{signal:listeners.signal});
     },
     update(state) { locked=state.locked;arrange(); },
+    openMenu:open,
     dialogue(line,respond,cancel) {
       if(!line){if(dialogue.open)dialogue.close();dialogue.replaceChildren();return;}
       const speaker=document.createElement('strong'),text=document.createElement('p'),choices=document.createElement('div');

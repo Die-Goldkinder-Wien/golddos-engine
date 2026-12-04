@@ -8,6 +8,7 @@ export function sceneSuspension(notify) {
   }
   return {
     get paused() { return leases.size > 0; },
+    get count() { return leases.size; },
     acquire() {
       const lease = Symbol(); leases.add(lease);
       if (leases.size === 1) notify(true);
