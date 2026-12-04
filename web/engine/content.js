@@ -8,6 +8,7 @@ import { inventoryRules } from './inventory.js';
 import {checkVariables,validValue} from './variables.js';
 import {checkParams,formatText,textParams} from './text.js';
 import {checkAsset} from './asset-check.js';
+import {checkGui} from './gui-content.js';
 
 const PATH = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/;
 const kinds = ['game', 'chapter', 'scene', 'profile', 'location', 'event'];
@@ -38,17 +39,17 @@ export async function openPackage(root, options = {}) {
   const where = (file, ref, pointer = '') => ({
     ...(manifest && { packageId: manifest.packageId, revision: manifest.revision }), file, ...(ref && { ref }), pointer
   });
-  async function read(file, binary = false) {
+  async function read(file, format='json') {
     let response;
     metrics.requests++;
     try { response = await fetcher(packageURL(base, file), { redirect: 'error', credentials: 'same-origin' }); }
     catch { throw new EngineError('LOAD.UNAVAILABLE', 'Resource could not be fetched.', where(file)); }
     requireThat(response.ok, 'LOAD.UNAVAILABLE', `Resource returned HTTP ${response.status}.`, where(file));
     let data;
-    try { data = binary ? await response.blob() : await response.text(); }
+    try { data = format==='blob' ? await response.blob() : await response.text(); }
     catch { throw new EngineError('LOAD.INVALID', 'Unreadable resource.', where(file)); }
-    metrics.bytes+=binary?data.size:new TextEncoder().encode(data).length;
-    return binary ? data : parseDocument(data, where(file));
+    metrics.bytes+=format==='blob'?data.size:new TextEncoder().encode(data).length;
+    return format==='json'?parseDocument(data,where(file)):data;
   }
   manifest = freezeJSON(await read('manifest.json'));
   const contracts = options.contracts ?? await loadContracts(manifest?.schemaSet ?? '', where('manifest.json', null, '/schemaSet'));
@@ -127,7 +128,7 @@ export async function openPackage(root, options = {}) {
       for (const tag of new Set([language, locales.default, undefined])) {
         for (const v of variants.filter(v => v.language === tag)) {
           try {
-             const blob=await read(v.path,true);
+              const blob=await read(v.path,'blob');
              if(minor>=6)await checkAsset(blob,v.path,category,where(v.path,ref),manifest.budgets?.assetBytes);
              metrics.assetResolutions++;
             if (category==='model') checkGlb(await blob.arrayBuffer(),where(v.path,ref));
@@ -155,6 +156,7 @@ export async function openPackage(root, options = {}) {
   function links(doc, ref) {
     const link = (target, kind, p) => reference(target, kind, at(ref, p));
     if (doc.kind === 'game' || doc.kind === 'chapter') {
+      if(doc.kind==='game')checkGui(doc,{at:p=>at(ref,p),text,link,image:assetRef});
       if (doc.title) text(doc.title,at(ref,'/title'));
       if(doc.hud?.fontAsset)assetRef(doc.hud.fontAsset,at(ref,'/hud/fontAsset'),'font');
       for(const [id,item] of Object.entries(doc.sharedItems??{}))link(item,'item',`/sharedItems/${id}`);
@@ -308,6 +310,10 @@ export async function openPackage(root, options = {}) {
     return loaded.get(ref);
   }
   const game = await definition(manifest.entryGame);
+  const stylesheet=game.hud?.stylesheet;
+  const skin=stylesheet?await (await import('./theme-css.js')).compileTheme(
+    await read(stylesheet,'text'),where(stylesheet,manifest.entryGame,'/hud/stylesheet'),assetRef):null;
+  const guiImages=[...new Set([...(skin?.images??[]),...Object.values(game.hud?.buttons??{}).map(b=>b.icon).filter(Boolean)])];
   const flag = (chapter, key, source) => requireThat(own(chapter.flags, key), 'STATE.UNKNOWN', `Undeclared chapter flag ${key}.`, source);
   const goal = (chapter,id,source) => requireThat(own(chapter.objectives??{},id),'OBJECTIVE.UNKNOWN',`Unknown objective ${id}.`,source);
   function stateRefs(chapter,scene,call,source) {
@@ -359,6 +365,8 @@ export async function openPackage(root, options = {}) {
   async function entry(chapterRef = game.entryChapter, profileRef, selectedScene) {
     requireThat(game.chapters.includes(chapterRef), 'ENTRY.CHAPTER', 'Chapter is not registered by the game.');
     let chapter = await definition(chapterRef);
+    for(const [id,b] of Object.entries(game.hud?.buttons??{}))if(b.chapter===chapterRef&&b.scene)
+      requireThat(chapter.scenes.includes(b.scene),'REF.MEMBERSHIP','Button scene is not in its chapter.',at(manifest.entryGame,`/hud/buttons/${id}/scene`));
     if(game.sharedItems){
       const inv=chapter.inventory??{slots:{},owners:{player:{}},player:'player'};
       for(const id of Object.keys(game.sharedItems))requireThat(!own(inv.slots,id),'ITEM.SCOPE','Chapter and global slot IDs must be distinct.',at(chapterRef,`/inventory/slots/${id}`));
@@ -401,7 +409,7 @@ export async function openPackage(root, options = {}) {
       return own(point.positions,o.id)?{...o,x:point.positions[o.id][0],y:point.positions[o.id][1]}:o;
     })}:original;
     requireThat(!manifest.budgets?.objects||scene.objects.length<=manifest.budgets.objects,'BUDGET.OBJECTS','Scene exceeds its configured object budget.',at(sceneRef,'/objects'));
-    const library = new Map(), visiting = new Set(), ids=new Set([location.background]);
+    const library = new Map(), visiting = new Set(), ids=new Set([location.background,...guiImages]);
     if(game.hud?.fontAsset)ids.add(game.hud.fontAsset);
     if(scene.walker){
       ids.add(scene.walker.asset);const [x,y,w,h]=scene.walker.bounds;
@@ -450,7 +458,7 @@ export async function openPackage(root, options = {}) {
         const obj=scene.objects.find(o=>o.id===id);
         requireThat(obj?.action.type==='core:feedback'&&!obj.approach,'SEQUENCE.CONTROL','A concurrent target must be an immediate observation.',at(ref,`/presentationControl/allow/${i}`));
       }
-      for (const [call, , path] of calls(doc)) {
+      for (const [call, , path] of calls(doc,{chapter:`chapter:${chapter.id}`,scene:sceneRef})) {
         const p = call.params;
         stateRefs(chapter,scene,call,s=>at(ref,`${path}/params${s}`));
         if (p.scene) requireThat(chapter.scenes.includes(p.scene), 'REF.MEMBERSHIP', 'Exit target is outside this chapter.', at(ref, `${path}/params/scene`));
@@ -473,6 +481,7 @@ export async function openPackage(root, options = {}) {
       visiting.delete(ref); library.set(ref, doc);
     }
     await prepare(sceneRef, scene);
+    if(game.hud?.buttons||game.hud?.components)await prepare(manifest.entryGame,game);
     if(chapter.inventory){
       // Recipes and item actions also use the shared scene-owned sequence executor.
       for(const ref of new Set(Object.values(chapter.inventory.slots)))await prepare(ref,await definition(ref));
@@ -507,9 +516,9 @@ export async function openPackage(root, options = {}) {
   async function assetRequirements(chapterRef){
     const {chapter}=await entry(chapterRef);
     return {packageId:manifest.packageId,revision:manifest.revision,chapter:`chapter:${chapter.id}`,
-      assets:await collectRequirements(chapter,prepareScene,registry)};
+      assets:await collectRequirements(chapter,prepareScene,registry,guiImages)};
   }
-  return { manifest, game, language, base:base.href,contracts, definition, entry, prepareScene, resolveAsset, retainMedia, text, lookupText,assetRequirements,
+  return { manifest, game, language, base:base.href,contracts,skin,guiImages,definition, entry, prepareScene, resolveAsset, retainMedia, text, lookupText,assetRequirements,
     gameplaySignature,metrics:()=>({...metrics,cachedDefinitions:loaded.size,cachedAssets:assets.size}),diagnostics: () => structuredClone([...warnings.values()]) };
 }
 

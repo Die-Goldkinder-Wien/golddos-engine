@@ -1,4 +1,6 @@
 import { diagnostic, requireThat } from './diagnostics.js';
+import {button,part,decorate} from './gui-elements.js';
+export {button} from './gui-elements.js';
 
 const dictionaries = new Map();
 export async function menuLabels(pkg) {
@@ -14,24 +16,22 @@ export async function menuLabels(pkg) {
 
 export function theme(element, config = {}) {
   for (const token of ['font','text','surface','accent']) if (config[token]) {
-    element.style.setProperty(`--hud-${token}`,config[token]);
+    element.style.setProperty(`--gd-config-${token}`,config[token]);
   }
-}
-export function button(text, invoke) {
-  const b=document.createElement('button'); b.type='button'; b.textContent=text; b.onclick=invoke; return b;
 }
 export function explanation(label,d){return `${d.code}: ${label(`error.${d.code.toLowerCase()}`)??d.message}`;}
 
 /** Reused by the title screen and the scene-owned pause dialog. All navigation goes through the Engine. */
 export function populateMenu(container, pkg, label, commands) {
-  const h=document.createElement(commands.resume?'h2':'h1'), list=document.createElement('div'), info=document.createElement('p');
+  const h=part(document.createElement(commands.resume?'h2':'h1'),'menu-heading'), list=part(document.createElement('div'),'menu-items'), info=part(document.createElement('p'),'menu-notice');
   const minor=pkg.contracts.catalogue.engineApi.minor, modern=minor>=4;
   const items=pkg.game.hud?.menu?.items ?? [...(minor>=5?['inventory','hints']:[]),...(modern?['objectives']:[]),'chapters','restart','fullscreen'];
   list.className='menu-items'; info.setAttribute('role','alert'); container.replaceChildren(h,list,info);
-  let pending=false,live=true,screen,goBack;
-  const add=(name,action)=>{const b=button(name,action);list.append(b);return b;};
+  const {buttons={},menu={}}=pkg.game.hud??{},pages=menu.pages??{};
+  let pending=false,live=true,screen,goBack,returnTo=root;
+  const add=(name,action,id)=>{const b=button(name,action,id);list.append(b);return b;};
   function page(title,name) {
-    screen=name; goBack=root; h.textContent=title;list.replaceChildren();info.textContent='';
+    screen=name;container.dataset.page=name;delete container.dataset.item;goBack=returnTo;h.textContent=title;list.replaceChildren();info.textContent='';
     if (container.tagName==='DIALOG') container.setAttribute('aria-label',title);
   }
   function first(){ list.querySelector('button:not(:disabled)')?.focus({preventScroll:true}); }
@@ -42,9 +42,10 @@ export function populateMenu(container, pkg, label, commands) {
     catch(error) { if(live)info.textContent=explanation(label,diagnostic(error)); }
     finally { pending=false;list.inert=false;container.removeAttribute('aria-busy');if(live && !container.contains(document.activeElement)) first(); }
   }
-  function confirm(title,action,{notice='discard',accept='confirm',back=root}={}) {
-    page(title,'confirm');info.textContent=label(notice);goBack=back;add(label('back'),back);
-    add(label(accept),()=>run(action));first();
+  function backButton(back=returnTo){goBack=back;return add(label('back'),back,'back');}
+  function confirm(title,action,{notice='discard',accept='confirm',back=returnTo}={}) {
+    page(title,'confirm');info.textContent=label(notice);backButton(back);
+    add(label(accept),()=>run(action),'confirm');first();
   }
   function select(ref,name,back=root){
     const state=commands.chapterStatus?.(ref)??'not-started';
@@ -65,60 +66,59 @@ export function populateMenu(container, pkg, label, commands) {
       const state=commands.chapterStatus?.(ref)??'not-started';
       const resumeReplay=state==='completed' && commands.hasCheckpoint?.(ref);
       const entry=modern ? `${name} · ${label(resumeReplay?'replay.resume':`chapter.${state}`)}` : name;
-      add(entry,()=>select(ref,name,()=>run(chapters))).disabled=chapter.playerAccessible===false;
+      add(entry,()=>select(ref,name,()=>run(chapters)),ref).disabled=chapter.playerAccessible===false;
     }
-    add(label('back'),root);
+    backButton();
   }
   function objectives() {
     page(label('objectives'),'objectives');
-    const data=commands.progress(),dl=document.createElement('ul');dl.className='goal-list';
+    const data=commands.progress(),dl=part(document.createElement('ul'),'objectives');dl.className='goal-list';
     if(data.attempt==='replay'){
       const notice=document.createElement('p');notice.textContent=label('replay.active');list.append(notice);
     }
     for(const g of data.objectives){
-      const li=document.createElement('li');
+      const li=document.createElement('li');li.dataset.id=g.id;
       li.textContent=`${pkg.text(g.label)} · ${label(g.earned?'goal.done':g.supplied?'goal.supplied':'goal.open')} · ${label(g.optional?'goal.optional':'goal.required')}`;
       dl.append(li);
     }
     for(const r of data.rewards){const li=document.createElement('li');li.textContent=`${label('reward')}: ${pkg.text(r.label)}`;dl.append(li);}
-    list.append(dl);add(label('back'),root);first();
+    list.append(dl);backButton();first();
   }
   function note(value){const p=document.createElement('p');p.textContent=value;list.append(p);return p;}
   function play(action){
     if(!commands.canAct())return;
-    commands.resume();
-    Promise.resolve().then(action).catch(error=>commands.report(diagnostic(error)));
+    Promise.resolve(commands.resume()).then(action).catch(error=>commands.report(diagnostic(error)));
   }
   function bag(){
     page(label('inventory'),'inventory');const rows=commands.inventory();
     if(!rows.length)note(label('bag.empty'));
-    for(const row of rows)add(`${pkg.text(row.name)} × ${row.count}`,()=>item(row));
-    add(label('back'),root);first();
+    for(const row of rows)add(`${pkg.text(row.name)} × ${row.count}`,()=>item(row),row.slot);
+    backButton();first();
   }
   function item(row){
-    page(pkg.text(row.name),'item');goBack=bag;note(pkg.text(row.description));
-    if(row.action)add(label('bag.inspect'),()=>play(()=>commands.use(row.slot,'inspect'))).disabled=!commands.canAct();
-    for(const t of row.targets)add(pkg.text(t.label),()=>play(()=>commands.verb(t.target,t.verb))).disabled=!commands.canAct();
+    page(pkg.text(row.name),'item');container.dataset.item=row.slot;goBack=bag;note(pkg.text(row.description));
+    if(row.action)add(label('bag.inspect'),()=>play(()=>commands.use(row.slot,'inspect')),'inspect').disabled=!commands.canAct();
+    for(const t of row.targets)add(pkg.text(t.label),()=>play(()=>commands.verb(t.target,t.verb)),`${t.target}/${t.verb}`).disabled=!commands.canAct();
     if(commands.inventory().length>1 || row.count>1)add(label('bag.combine'),()=>{
-      page(label('bag.combine'),'combine');goBack=()=>item(row);
+      page(label('bag.combine'),'combine');container.dataset.item=row.slot;goBack=()=>item(row);
       for(const other of commands.inventory().filter(i=>i.slot!==row.slot||i.count>=2)){
         const recipes=row.recipes.filter(r=>r.slot===other.slot);
-        if(!recipes.length)add(pkg.text(other.name),()=>{info.textContent=label('bag.noMatch');});
-        for(const r of recipes)add(`${pkg.text(other.name)} · ${pkg.text(r.label)}`,()=>play(()=>commands.use(row.slot,r.n))).disabled=!commands.canAct();
+        if(!recipes.length)add(pkg.text(other.name),()=>{info.textContent=label('bag.noMatch');},other.slot);
+        for(const r of recipes)add(`${pkg.text(other.name)} · ${pkg.text(r.label)}`,()=>play(()=>commands.use(row.slot,r.n)),`recipe/${r.n}`).disabled=!commands.canAct();
       }
-      add(label('back'),goBack);first();
-    });
-    add(label('back'),bag);first();
+      backButton(goBack);first();
+    },'combine');
+    backButton(bag);first();
   }
   function hintList(){
     page(label('hints'),'hints');
     for(const p of commands.hints())add(pkg.text(p.title),()=>{
       page(pkg.text(p.title),'hint');goBack=hintList;
       let n=0;const line=note(pkg.text(p.hints[n]));
-      if(p.hints.length>1){const more=add(label('hint.more'),()=>{line.textContent=pkg.text(p.hints[++n]);more.disabled=n===p.hints.length-1;});}
-      add(label('back'),goBack);first();
-    });
-    add(label('back'),root);first();
+      if(p.hints.length>1){const more=add(label('hint.more'),()=>{line.textContent=pkg.text(p.hints[++n]);more.disabled=n===p.hints.length-1;},'more');}
+      backButton(goBack);first();
+    },p.ref);
+    backButton();first();
   }
   async function slots(){
     const records=await commands.slots();if(!live)return;
@@ -128,77 +128,116 @@ export function populateMenu(container, pkg, label, commands) {
       const done=async(work,msg)=>{await work();await slots();if(live)note(label(msg));};
       if(commands.save){
         const save=()=>done(()=>commands.save(slot.id,slot.version),'save.done');
-        add(label('save.write'),()=>slot.occupied?confirm(label('save.write'),save,{notice:'save.replace',accept:'save.write',back}):run(save))
+        add(label('save.write'),()=>slot.occupied?confirm(label('save.write'),save,{notice:'save.replace',accept:'save.write',back}):run(save),'save')
           .disabled=!commands.canAct();
       }
       if(slot.occupied){
         const load=()=>commands.load(slot.id,slot.version);
-        add(label('save.load'),()=>commands.resume?confirm(label('save.load'),load,{notice:'save.restore',accept:'save.load',back}):run(load))
+        add(label('save.load'),()=>commands.resume?confirm(label('save.load'),load,{notice:'save.restore',accept:'save.load',back}):run(load),'load')
           .disabled=commands.canAct?.()===false;
         add(label('save.erase'),()=>confirm(label('save.erase'),()=>done(()=>commands.erase(slot.id,slot.version),'save.deleted'),
-          {notice:'save.remove',accept:'save.erase',back}));
+           {notice:'save.remove',accept:'save.erase',back}),'erase');
       }
-      add(label('back'),back);first();
-    });
-    add(label('back'),root);first();
+      backButton(back);first();
+    },slot.id);
+    backButton();first();
   }
-  function root() {
-    page(commands.resume ? label('paused') : pkg.game.title ? pkg.text(pkg.game.title) : label('title'),'root');
-    if (commands.resume) add(label('resume'),commands.resume);
-    else add(label('start'),()=>run(()=>commands.select(pkg.game.entryChapter)));
-    if(commands.slots)add(label('saves'),()=>run(slots));
-    if(minor>=6 && commands.volume)add(label('audio'),()=>{
-      page(label('audio'),'audio');const l=document.createElement('label'),range=document.createElement('input');
+  function audio(){
+      page(label('audio'),'audio');const l=document.createElement('label'),range=part(document.createElement('input'),'volume');
       l.textContent=label('volume');range.type='range';range.min='0';range.max='100';range.value=Math.round(commands.volume()*100);
       range.oninput=()=>commands.setVolume(Number(range.value)/100);
       l.append(range);list.append(l);
-      add(label('mute'),()=>{range.value='0';range.oninput();});
-      add(label('back'),root);range.focus();
-    });
-    if(minor>=6 && commands.language && Object.keys(pkg.manifest.locales.files).length>1)add(label('language'),()=>{
+      add(label('mute'),()=>{range.value='0';range.oninput();},'mute');
+      backButton();range.focus();
+  }
+  function languages(){
       page(label('language'),'language');
       for(const tag of Object.keys(pkg.manifest.locales.files)){
-        const b=add(new Intl.DisplayNames([tag],{type:'language'}).of(tag),()=>run(()=>commands.language(tag)));
+        const b=add(new Intl.DisplayNames([tag],{type:'language'}).of(tag),()=>run(()=>commands.language(tag)),tag);
         b.lang=tag;b.disabled=tag===pkg.language||!commands.canTranslate();
       }
-      add(label('back'),root);first();
-    });
-    if (commands.actions?.length) add(label('actions'),()=>{
+      backButton();first();
+  }
+  function actions(){
       page(label('actions'),'actions');
-      for (const a of commands.actions) add(a.label,a.invoke).disabled=!a.enabled;
-      add(label('back'),root);first();
-    });
-    if(minor>=5 && commands.targets){
-      const ts=commands.targets().filter(t=>t.visible&&t.verbs.some(v=>!v.using));
-      if(ts.length)add(label('context.actions'),()=>{
-        page(label('context.actions'),'verbs');
-        for(const t of ts)for(const v of t.verbs.filter(v=>!v.using))
-          add(pkg.text(v.label),()=>play(()=>commands.verb(t.id,v.id))).disabled=!t.enabled||!v.enabled||!commands.canAct();
-        add(label('back'),root);first();
+      for (const a of commands.actions) add(a.label,a.invoke,a.id).disabled=!a.enabled;
+      backButton();first();
+  }
+  const verbTargets=()=>commands.targets?.().filter(t=>t.visible&&t.verbs.some(v=>!v.using))??[];
+  function verbs(){
+    page(label('context.actions'),'verbs');
+    for(const t of verbTargets())for(const v of t.verbs.filter(v=>!v.using))
+      add(pkg.text(v.label),()=>play(()=>commands.verb(t.id,v.id)),`${t.id}/${v.id}`).disabled=!t.enabled||!v.enabled||!commands.canAct();
+    backButton();first();
+  }
+  function builtin(id){
+    switch(id){
+      case 'start':return !commands.resume && (()=>run(()=>commands.select(pkg.game.entryChapter)));
+      case 'resume':return commands.resume;
+      case 'menu':return commands.resume && root;
+      case 'saves':return commands.slots && (()=>run(slots));
+      case 'audio':return minor>=6 && commands.volume && audio;
+      case 'language':return minor>=6 && commands.language && Object.keys(pkg.manifest.locales.files).length>1 && languages;
+      case 'actions':return commands.actions?.length && actions;
+      case 'verbs':return minor>=5 && verbTargets().length && verbs;
+      case 'chapters':return ()=>run(chapters);
+      case 'objectives':{
+        const p=commands.progress?.();return p&&(p.objectives.length||p.rewards.length)&&objectives;
+      }
+      case 'inventory':return commands.inventory && bag;
+      case 'hints':return commands.hints?.().length && hintList;
+      case 'restart':return commands.restart && (()=>{
+        if(modern&&commands.progress().status==='completed')confirm(label('replay'),commands.restart,{notice:'replay.notice',accept:'replay'});
+        else confirm(label('restart'),commands.restart);
       });
-    }
-    for (const id of items) {
-      if(id==='chapters') add(label(id),()=>run(chapters));
-      if(id==='objectives' && commands.progress && (commands.progress().objectives.length||commands.progress().rewards.length))add(label(id),objectives);
-      if(id==='inventory' && commands.inventory)add(label(id),bag);
-      if(id==='hints' && commands.hints?.().length)add(label(id),hintList);
-      if(id==='restart' && commands.restart) add(label(id),()=>{
-        if(modern && commands.progress().status==='completed')
-          confirm(label('replay'),commands.restart,{notice:'replay.notice',accept:'replay'});
-        else confirm(label(id),commands.restart);
-      });
-      if(id==='fullscreen' && document.fullscreenEnabled) add(label(document.fullscreenElement?'windowed':id),()=>run(async()=>{
-        if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen();
-        if(live)root();
+      case 'fullscreen':return document.fullscreenEnabled && (()=>run(async()=>{
+        if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();
+        if(live)returnTo();
       }));
+    }
+  }
+  const commandName=id=>label(id==='fullscreen'&&document.fullscreenElement?'windowed':id==='verbs'?'context.actions':id==='menu'?'open':id);
+  function binding(id,back){
+    const b=buttons[id],flags=commands.guiButton?.(id)??{visible:!b.chapter&&!b.visibleWhen,enabled:!b.enabledWhen};
+    if(!flags.visible)return;
+    const invoke=b.command?builtin(b.command):b.page?()=>authored(b.page,back):
+      commands.guiAction&&(()=>play(()=>commands.guiAction(id)));
+    if(!invoke)return;
+    return {name:b.label?pkg.text(b.label):commandName(b.command),enabled:flags.enabled&&(!b.action||commands.canAct()),
+      invoke(){returnTo=back;invoke();}};
+  }
+  function authored(id,back){
+    const p=pages[id],here=()=>authored(id,back),top=id==='home'||id==='pause';
+    const title=p.title?pkg.text(p.title):id==='home'?homeTitle():id==='pause'?label('paused'):id;
+    page(title,top?'root':id);container.dataset.page=id;returnTo=here;
+    for(const key of p.buttons){
+      const def=binding(key,here);if(!def)continue;
+      const el=decorate(add(def.name,def.invoke,key),key,buttons[key],commands.icon);el.disabled=!def.enabled;
+    }
+    if(!top)backButton(back);
+    first();
+  }
+  const homeTitle=()=>pkg.game.title?pkg.text(pkg.game.title):label('title');
+  function root() {
+    returnTo=root;
+    const id=commands.resume?'pause':'home';
+    if(pages[id]){authored(id,root);return;}
+    page(commands.resume?label('paused'):homeTitle(),'root');
+    for(const key of [commands.resume?'resume':'start','saves','audio','language','actions','verbs',...items]){
+      const fn=builtin(key);if(fn)add(commandName(key),fn,key).dataset.command=key;
     }
     first();
   }
   root();
+  function homeKey(e){if(e.key==='Escape'&&!pending&&screen!=='root'){e.preventDefault();goBack();}}
+  if(!commands.resume)container.addEventListener('keydown',homeKey);
   return {
+    openButton(id){
+      const def=binding(id,root);if(!def?.enabled)return false;def.invoke();return true;
+    },
     chapters:()=>run(chapters),
     next:ref=>select(ref,label('next.chapter')),
     back() { if (pending)return; if (screen!=='root') goBack(); else commands.resume?.(); },
-    dispose() {live=false;}
+    dispose() {live=false;container.removeEventListener('keydown',homeKey);}
   };
 }

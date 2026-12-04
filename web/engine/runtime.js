@@ -9,14 +9,16 @@ import {sharedWorld} from './variables.js';
 import {snapshot,restoreSnapshot} from './snapshots.js';
 import {browserSlots,slotSession} from './slot-store.js';
 import {sequenceControl} from './sequence-control.js';
+import {guiButton,guiState} from './gui-content.js';
 
 /** Same lifecycle for production, isolated preview and headless tests. */
 export function createEngine({ open = openPackage, presentation, mode = 'production', language,storage=browserSlots() } = {}) {
   let active, busy = false, generation = 0, job, prompt, overlay, homeToken, loading;
   const trace = [], lifecycle=[], issues=[],sessions=new Map(), listeners=new Set();
   let transitionMs=0,inputMs=0,background=false,backgroundLease;
+  const hasSlots=pkg=>!!pkg.game.saves&&mode==='production';
   function saves(pkg){
-    if(!pkg.game.saves||mode!=='production')return;
+    if(!hasSlots(pkg))return;
     const key=`${pkg.base}|${pkg.manifest.packageId}|${pkg.manifest.revision}`;
     if(!sessions.has(key))sessions.set(key,slotSession(pkg,storage));
     return sessions.get(key);
@@ -78,7 +80,7 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
     const enabled = objects.filter(o => ctx.state.allows(o.when)).map(o => o.id);
     const paused = !!ctx.gate?.paused;
     const progression=ctx.pkg.contracts.catalogue.engineApi.minor>=4;
-    return { enabled, visible:objects.map(o=>o.id), paused, locked: paused || (!!job && ctx === active),
+    return { enabled, visible:objects.map(o=>o.id), paused, locked: paused || (!!job && ctx === active),gui:guiState(ctx,hasSlots(ctx.pkg)),
       completed:ctx.state.completed, nextChapter:ctx.chapter.completion?.nextChapter, progression,
       rewards:progression && ctx.state.completed ? rewardLabels(ctx) : [], replay:ctx.attempt.replay,
       live:ctx===active&&!paused&&!prompt&&!overlay ? job?.control.allow.filter(id=>enabled.includes(id))??[]:[],skippable:ctx===active&&!!job?.control.canSkip&&!paused&&!prompt&&!overlay };
@@ -131,6 +133,13 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
       hasCheckpoint:ref=>{current();return !!next.attempt.book.checkpoint(ref);},
       targets:()=>{current();return targets(next);},inventory:()=>{current();return pack(next);},
       hints:()=>{current();return guidance(next);},canAct:()=>!job&&!busy,
+      guiButton:id=>{current();return guiButton(next,id,hasSlots(next.pkg));},
+      guiAction:id=>{
+        current();ready(token);
+        const b=next.pkg.game.hud?.buttons?.[id],condition=guiButton(next,id,hasSlots(next.pkg));
+        requireThat(b?.action&&condition?.visible&&condition.enabled,'ACTION.UNAVAILABLE','GUI action is unavailable.');
+        return execute(next,b.action,0);
+      },
       canTranslate:()=>!busy&&(!job||!!prompt),
       skip:()=>{current();if(!next.gate.paused&&!prompt&&!overlay){job?.control.skip();next.view?.update(viewState(next));}},
       marker:(target,id)=>{current();record('animation.marker',`${target}/${id}`);},

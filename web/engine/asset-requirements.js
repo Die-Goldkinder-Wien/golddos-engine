@@ -1,7 +1,7 @@
 import {calls} from './story-content.js';
 
 /** Production handoff for one chapter. Uses the same scene dependencies as play, including indirect events/views. */
-export async function collectRequirements(chapter,prepare,registry){
+export async function collectRequirements(chapter,prepare,registry,guiImages=[]){
   const rows=new Map();
   for(const sceneRef of chapter.scenes){
     const {scene,location,library,media}=await prepare(chapter,sceneRef);
@@ -16,6 +16,7 @@ export async function collectRequirements(chapter,prepare,registry){
       rows.get(id).uses.push({scene:sceneRef,source,role,...details});
     }
     use(location.background,scene.location,'background',{width:location.width,height:location.height});
+    for(const id of guiImages)use(id,chapter.id,'gui-image');
     for(const m of media.values())if(m.category==='font')use(m.id,chapter.id,'hud-typeface');
     if(scene.walker)use(scene.walker.asset,sceneRef,'walker',{width:scene.walker.width,height:scene.walker.height});
     function clip(ref,source,state){
@@ -36,7 +37,7 @@ export async function collectRequirements(chapter,prepare,registry){
       for(const [state,ref] of Object.entries(o.sprite?.states??{}))clip(ref,source,state);
     }
     for(const [ref,doc] of library){
-      for(const [c,,p] of calls(doc))if(c.type==='core:sound')use(c.params.asset,`${ref}${p}`,'cue');
+      for(const [c,,p] of calls(doc,{chapter:`chapter:${chapter.id}`,scene:sceneRef}))if(c.type==='core:sound')use(c.params.asset,`${ref}${p}`,'cue');
       for(const [id,p] of Object.entries(doc.pages??{})){
         use(p.image,`${ref}/${id}`,'view-image');use(p.model?.asset,`${ref}/${id}`,'view-model');
       }

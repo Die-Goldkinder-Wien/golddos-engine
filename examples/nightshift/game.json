@@ -4,6 +4,28 @@
   "variables":{"entries":{"initial":0,"min":0,"max":1000}},
   "sharedItems":{"badge":"item:duty-badge"},
   "saves":{"manual":true,"auto":"auto","slots":{"auto":"slot.auto","a":"slot.a","b":"slot.b"},
-    "acceptFrom":[{"schemaSet":"1.6.0","revision":"nightshift-1"}]},
-  "hud":{"layout":{"mode":"overlay"},"surface":"#19323c","text":"#fff2d6","accent":"#ffcb71","menu":{"items":["inventory","hints","objectives","chapters","restart","fullscreen"]}}
+    "acceptFrom":[{"schemaSet":"1.6.0","revision":"nightshift-1"},{"schemaSet":"1.7.0","revision":"nightshift-2"}]},
+  "hud":{
+    "stylesheet":"ui/theme.css","layout":{"mode":"overlay","menuSide":"start"},
+    "surface":"#19323c","text":"#fff2d6","accent":"#ffcb71",
+    "components":{"menu-toggle":{"visible":false}},
+    "buttons":{
+      "lasche":{"command":"menu","label":"ui.open","icon":"asset:ui-ticket"},
+      "dienstbeginn":{"command":"start"},"weiter":{"command":"resume"},
+      "rucksack":{"command":"inventory","label":"ui.bag","icon":"asset:ui-bag"},
+      "dienstbuch":{"action":{"type":"core:open-view","params":{"view":"view:shift-journal"}},"label":"ui.journal","icon":"asset:ui-journal"},
+      "marke":{"label":"ui.badge","visibleWhen":{"type":"core:value","params":{"scope":"global","key":"entries","op":"gte","value":1}},
+        "action":{"type":"core:feedback","params":{"text":"shift.badge"}}},
+      "fahrplan":{"command":"chapters"},"ziele":{"command":"objectives"},"hinweis":{"command":"hints"},
+      "ablage":{"command":"saves"},"einstellungen":{"page":"pult","label":"ui.settings"},
+      "sprache":{"command":"language"},"ton":{"command":"audio"},"ganzbild":{"command":"fullscreen"},
+      "aktionen":{"command":"actions"},"mehr":{"command":"verbs"},"neustart":{"command":"restart"}
+    },
+    "shortcuts":["lasche","rucksack"],
+    "menu":{"pages":{
+      "home":{"buttons":["dienstbeginn","ablage","fahrplan"]},
+      "pause":{"title":"ui.drawer","buttons":["weiter","rucksack","dienstbuch","marke","aktionen","mehr","ziele","hinweis","fahrplan","ablage","einstellungen"]},
+      "pult":{"title":"ui.settings","buttons":["ton","sprache","ganzbild","neustart"]}
+    }}
+  }
 }

@@ -1,14 +1,21 @@
 import { requireThat } from './diagnostics.js';
+import {applies} from './gui-content.js';
 
 // One walk for schema/capability validation, reference discovery and contextual checks.
-function* topCalls(doc) {
+function* topCalls(doc,context) {
   function* steps(list, path) {
     for (const [i, step] of (list ?? []).entries()) {
       if (step.when) yield [step.when, 'condition', `${path}/${i}/when`];
       yield [step, ['core:set-flag','core:set-local','core:give','core:take','core:transfer','core:item-state','core:write','core:add','core:reset-value'].includes(step.type) ? 'effect' : 'action', `${path}/${i}`];
     }
   }
-  if (doc.kind === 'chapter') {
+  if(doc.kind==='game'){
+    for(const [id,b] of Object.entries(doc.hud?.buttons??{})){
+      if(context&&!applies(b,context.chapter,context.scene))continue;
+      for(const field of ['visibleWhen','enabledWhen','action'])if(b[field])yield [b[field],field==='action'?'action':'condition',`/hud/buttons/${id}/${field}`];
+    }
+    for(const [id,c] of Object.entries(doc.hud?.components??{}))if(c.visibleWhen)yield [c.visibleWhen,'condition',`/hud/components/${id}/visibleWhen`];
+  }else if (doc.kind === 'chapter') {
     if(doc.completion?.when) yield [doc.completion.when,'condition','/completion/when'];
     for(const [i,r] of (doc.inventory?.recipes??[]).entries()){
       if(r.when)yield [r.when,'condition',`/inventory/recipes/${i}/when`];
@@ -65,8 +72,8 @@ function* children(call,path,depth=0) {
   for(const [child,p] of nested){yield [child,'condition',p];yield* children(child,p,depth+1);}
 }
 
-export function* calls(doc) {
-  for(const entry of topCalls(doc)){
+export function* calls(doc,context) {
+  for(const entry of topCalls(doc,context)){
     yield entry;
     const [call,role,path]=entry;
     if(role==='condition')yield* children(call,path);

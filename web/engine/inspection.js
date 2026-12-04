@@ -1,8 +1,8 @@
-import { button } from './menu.js';
+import { button,part,identify } from './gui-elements.js';
 
 /** One scene-owned native modal. Media and the world camera never share input handlers. */
 export function inspectionPanel(panel,images,models,label,menu) {
-  const dialog=document.createElement('dialog');
+  const dialog=part(document.createElement('dialog'),'view');
   dialog.className='inspection-panel';
   let redraw=()=>{};
   function close() {
@@ -13,20 +13,21 @@ export function inspectionPanel(panel,images,models,label,menu) {
   function show(page,respond,cancel) {
     if(!page){close();return;}
     panel.append(dialog);
+    dialog.dataset.id=page.ref;dialog.dataset.page=page.page;
     const h=document.createElement('h2'), description=document.createElement('p'), actions=document.createElement('div');
     h.textContent=page.title;description.textContent=page.text;dialog.setAttribute('aria-label',page.title);
-    dialog.replaceChildren(h,description); actions.className='view-actions';
+    dialog.replaceChildren(h,description);actions.className='view-actions';part(actions,'view-actions');part(h,'view-heading');part(description,'view-text');
     const pose={yaw:0,pitch:0,zoom:1};
     if(page.image){
       const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
-      canvas.width=480;canvas.height=320;canvas.className='inspection-media';
+      canvas.width=480;canvas.height=320;canvas.className='inspection-media';part(canvas,'view-media');
       canvas.setAttribute('role','img');canvas.setAttribute('aria-label',page.text);dialog.append(canvas);
-      const tools=document.createElement('div');tools.className='view-actions';
+      const tools=part(document.createElement('div'),'view-tools');tools.className='view-actions';
       const notice=document.createElement('p');notice.setAttribute('aria-live','polite');
       function turn(x,y,z){pose.yaw=(pose.yaw+x)%360;pose.pitch=Math.max(-85,Math.min(85,pose.pitch+y));pose.zoom=Math.min(2,Math.max(.5,pose.zoom*z));redraw();}
-      const left=button(label('turnLeft'),()=>turn(-30,0,1)),right=button(label('turnRight'),()=>turn(30,0,1));
-      const up=button(label('tiltUp'),()=>turn(0,-20,1)), down=button(label('tiltDown'),()=>turn(0,20,1));
-      tools.append(left,right,up,down,button(label('zoomIn'),()=>turn(0,0,1.25)),button(label('zoomOut'),()=>turn(0,0,.8)));
+      const left=button(label('turnLeft'),()=>turn(-30,0,1),'left'),right=button(label('turnRight'),()=>turn(30,0,1),'right');
+      const up=button(label('tiltUp'),()=>turn(0,-20,1),'up'), down=button(label('tiltDown'),()=>turn(0,20,1),'down');
+      tools.append(left,right,up,down,button(label('zoomIn'),()=>turn(0,0,1.25),'zoom-in'),button(label('zoomOut'),()=>turn(0,0,.8),'zoom-out'));
       redraw=()=>{
         const model=page.model && models?.image(page.model,canvas.width,canvas.height,pose);
         ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -64,13 +65,13 @@ export function inspectionPanel(panel,images,models,label,menu) {
       dialog.append(tools,notice);redraw();
     }
     if(page.input){
-      const form=document.createElement('form'),l=document.createElement('label'),input=document.createElement('input'),submit=document.createElement('button');
+      const form=part(document.createElement('form'),'view-form'),l=document.createElement('label'),input=document.createElement('input'),submit=identify(document.createElement('button'),'submit');
       l.textContent=page.input.label;input.maxLength=128;input.required=true;input.autocomplete='off';l.append(input);submit.type='submit';submit.textContent=page.input.submit;
       form.append(l,submit);form.onsubmit=e=>{e.preventDefault();respond({input:input.value});};dialog.append(form);
     }
-    if(!page.choices.length&&!page.input)actions.append(button(label('viewDone'),()=>respond(null)));
-    for(const c of page.choices)actions.append(button(c.label,()=>respond(c.id)));
-    actions.append(button(label('viewCancel'),cancel),button(label('open'),menu));
+    if(!page.choices.length&&!page.input)actions.append(button(label('viewDone'),()=>respond(null),'done'));
+    for(const c of page.choices)actions.append(button(c.label,()=>respond(c.id),c.id));
+    actions.append(button(label('viewCancel'),cancel,'cancel'),button(label('open'),e=>menu(undefined,e.currentTarget),'menu'));
     dialog.append(actions);dialog.oncancel=e=>{e.preventDefault();cancel();};
     dialog.showModal();(dialog.querySelector('input')??actions.firstElementChild).focus({preventScroll:true});
   }

@@ -4,7 +4,8 @@
 
 | PDF scope | Implementation and evidence |
 |---|---|
-| 5.1.1.1–3 | HUD, static deployment, language-independent references and local vendor files. `menu.test.js`, `contracts.test.js`, `browser.mjs`, `browser-adventure.mjs` and release tests. |
+| 5.1.1.1 | [GUI contract and targeted verification](#gui-contract-5111): content-owned CSS, configurable buttons, replacement controls and responsive layouts. |
+| 5.1.1.2–3 | Static deployment, language-independent references and local vendor files. `menu.test.js`, `contracts.test.js`, `browser.mjs`, `browser-adventure.mjs` and release tests. |
 | 5.1.1.4–6 | `render`, `motion`, `models`, `inspection`, `spatial`; actual WebGL and 2D outcomes, responsive viewport and input. `rendering.test.js`, `browser-rendering.mjs`. See [rendering handoff](rendering.md). |
 | 5.1.2.1–3 | Package hierarchy, on-demand staging, chapters, completion, scopes, loading recovery and pause leases. `runtime.test.js`, `chapters.test.js`, `browser-chapters.mjs`. |
 | 5.1.2.4–6 | Declarative sequences, timing, markers, scope/once, skip and observations; retained/reset/derived state, asset handoff and playable provisional content. `adventure.test.js`, `rendering.test.js`, `chapters.test.js`, `checkpoints.test.js`; [chapter handoff](chapters.md). |
@@ -19,6 +20,21 @@
 | 5.1.6.2–3 | Semantic buttons/dialogs/forms, native keyboard focus, non-hover access, labels, mute/volume, reduced motion, alternatives to colour/audio/3D; allowlisted structured content, CSP, local dependencies and preview-only pairing. Desktop/keyboard, emulated-touch, context loss and isolated release checks. Platform/assistive-technology sign-off below. |
 | 5.1.6.4–5 | Structured errors, staged retry, local checkpoint recovery, regression suites and existing GitHub conformance definition. Local mandatory checks include all installed reference contracts, a real production assembly and three browser engines. The team's chosen integration is a feature commit and fast-forward to `main`. |
 | 5.1.6.6 | Versioned schemas/catalogues, runnable reference packages, architecture/preview handoffs, [deployment and rollback](state-and-release.md), this evidence map and reproducible acceptance commands. |
+
+## GUI contract (§5.1.1.1)
+
+Evidence for `nightshift-3`, schema set `1.8.0`. This is a focused check of the GUI, not a clause-by-clause acceptance of the rest of the PDF.
+
+| Requirement | Observable result and repeatable check |
+|---|---|
+| 1 — Placement | `tests/browser-release.mjs` measures the tab at the left edge, the drawer at `(0,0)` and the canvas before opening, at rest and after closing. The existing overlay tests still pick the same world location after an inventory pickup. |
+| 2 — Theme | A content-only CSS edit is measured on the title, scene buttons, a particular object, an inventory slot and a newly opened journal. Dialogue choices and form fields use the same shipped sheet. The title image is resolved from the package registry. |
+| 3 — Components | The sample replaces the standard opener and defines ordered entries, a settings page and an optional satchel shortcut. Tests reorder title entries in JSON, follow Back through nested pages and invoke a new button through the normal action executor. |
+| 4 — Responsive layout | Desktop keyboard and emulated portrait touch tests check panel dimensions and one vs. two menu columns. Rotation, native dialog focus and reduced-motion behavior are exercised in the actual Engine. |
+| 5 — Behaviour | `tests/gui-theme.test.js` checks conditions, scene-scoped dependencies, state changes, pause and stale actions. Browser tests check suspended input throughout both transitions, return focus and the duty-token entry appearing after sign-off. |
+| §5.1.6.6 — Author handoff | [German guide, copyable recipes, selector/state reference and troubleshooting](gui-themes.md); [editable reference](../examples/nightshift/). `tests/checkpoints.test.js` loads snapshots from each predecessor. A real paired preview accepts a CSS-only refresh, rejects invalid CSS without losing the running scene, and releases sheets and icon URLs on replacement. |
+
+Local GUI release check: **94/94 headless; 31/31 Chromium, 31/31 Firefox, 31/31 WebKit**, no skips. The touch cases use an emulated 390×780 viewport. See the device and assistive-technology sign-off below for the distinction from a physical-device test.
 
 ## Reproduce the checks
 

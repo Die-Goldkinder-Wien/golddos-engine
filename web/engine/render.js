@@ -8,6 +8,8 @@ import { sceneSound } from './sound.js';
 import { inspectionPanel } from './inspection.js';
 import { sceneWalker } from './walker.js';
 import {typeface} from './typeface.js';
+import {acquireSkin} from './gui-skin.js';
+import {part,identify} from './gui-elements.js';
 
 async function decode(media, pkg) {
   if (media.placeholder) return null;
@@ -21,7 +23,8 @@ async function decode(media, pkg) {
 
 /** Stage decoded images and detached DOM. Keep the current scene until show(). */
 export function createPresentation(mount, feedback) {
-  let home,homeFont,volume=1;
+  let home,homeFont,homeSkin,volume=1;
+  part(feedback,'alert');
   function mountScene(panel){
     // Keep the live alert with the HUD so overlay layout can stack it clear of the buttons.
     panel.append(feedback);mount.replaceChildren(panel);
@@ -29,10 +32,11 @@ export function createPresentation(mount, feedback) {
   return {
     async mainMenu(pkg,select,commands) {
       const label=await menuLabels(pkg), screen=document.createElement('section'),card=document.createElement('section');
-      screen.className='home-screen';card.className='home-card';screen.lang=pkg.language; theme(screen,pkg.game.hud);
-      homeFont?.dispose();homeFont=pkg.game.hud?.fontAsset?await typeface(await pkg.resolveAsset(pkg.game.hud.fontAsset)):null;homeFont?.apply(screen);
+      screen.className='home-screen gd-ui';part(screen,'home');card.className='home-card';part(card,'home-menu');screen.lang=pkg.language;theme(screen,pkg.game.hud);
+      const font=pkg.game.hud?.fontAsset?await typeface(await pkg.resolveAsset(pkg.game.hud.fontAsset)):null,skin=await acquireSkin(pkg);
+      homeSkin?.dispose();homeFont?.dispose();homeFont=font;homeFont?.apply(screen);homeSkin=skin;skin?.apply(screen);
       screen.append(card,feedback);mount.replaceChildren(screen);feedback.textContent='';
-      home?.dispose();home=populateMenu(card,pkg,label,{select,...commands});
+      home?.dispose();home=populateMenu(card,pkg,label,{select,...commands,icon:skin?.icon});
     },
     async prepare(pkg, { scene, location, media, library, cameraLeft=0,walkPosition }) {
     const images = new Map(await Promise.all([...media].filter(([,m])=>!m.category||m.category==='image')
@@ -52,12 +56,11 @@ export function createPresentation(mount, feedback) {
     const panel = el('section'), title = el('h1'), canvas = el('canvas'), controls = el('nav'), result = el('p');
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new EngineError('RENDER.UNAVAILABLE', 'Canvas 2D is unavailable.');
-    panel.lang = pkg.language; title.textContent = pkg.text(scene.title); title.tabIndex = -1;
+    panel.lang = pkg.language;identify(panel,`scene:${scene.id}`);title.textContent = pkg.text(scene.title);title.tabIndex = -1;
     canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', title.textContent);
     controls.setAttribute('aria-label', title.textContent); result.setAttribute('role', 'status');
     const label=await menuLabels(pkg);
     const font=await typeface(media.get(pkg.game.hud?.fontAsset));
-    const hud = configureHud(panel,title,canvas,controls,result,pkg,label,report);
     const objects = [...scene.objects].sort(drawOrder), buttons = new Map();
     const layers = (location.layers ?? []).map(l => ({ ...l, scenery:true }));
     const drawList = [...layers, ...objects].sort((a,b) => (a.layer ?? 0)-(b.layer ?? 0) ||
@@ -78,7 +81,7 @@ export function createPresentation(mount, feedback) {
       simplified=true;if(!indicator.isConnected)panel.append(indicator);updateMode();
     }});
     const sound=sceneSound(media,()=>{message=label('soundUnavailable');showMessage();},()=>volume);
-    const indicator=el('p');indicator.className='graphics-status';indicator.setAttribute('aria-live','polite');
+    const indicator=part(el('p'),'graphics-status');indicator.className='graphics-status';indicator.setAttribute('aria-live','polite');
     let models,inspection;
     function updateMode(){
       if(!panel.isConnected)return;
@@ -87,7 +90,9 @@ export function createPresentation(mount, feedback) {
       indicator.textContent=[models?label(`graphics.${mode}`):'',simplified?label('graphics.simplified'):''].filter(Boolean).join(' ');
       draw();inspection?.refresh();
     }
-    models=await sceneModels(media,updateMode);
+    const skin=await acquireSkin(pkg);
+    const hud=configureHud(panel,title,canvas,controls,result,pkg,label,report,skin?.icon);
+    try{models=await sceneModels(media,updateMode);}catch(error){skin?.dispose();hud.dispose();throw error;}
     if(models)panel.append(indicator);
     inspection=inspectionPanel(panel,images,models,label,hud.openMenu);
     const fire = (id,verb) => {
@@ -95,13 +100,14 @@ export function createPresentation(mount, feedback) {
       if(contextual){message=pkg.text(verb?scene.objects.find(o=>o.id===id).verbs[verb].label:scene.objects.find(o=>o.id===id).label);showMessage();}
       return activate(id,verb).then(() => {
         if(panel.isConnected && document.activeElement===document.body){
-          const b=buttons.get(id),next=!b.disabled&&!b.hidden?b:controls.querySelector('button:not(:disabled):not([hidden])')??panel.querySelector('.hud-header button');
+          const b=buttons.get(id),next=!b.disabled&&!b.hidden&&!controls.hidden?b:
+            panel.querySelector('[data-ui]:not([hidden]) > button:not(:disabled):not([hidden])');
           next?.focus({preventScroll:true});
         }
       }).catch(error=>report(diagnostic(error)));
     };
     for (const o of objects) {
-      const b = el('button');
+      const b = identify(el('button'),o.id);
       b.type = 'button'; b.textContent = pkg.text(o.label);
       b.onclick = () => fire(o.id); controls.append(b); buttons.set(o.id, b);
     }
@@ -224,13 +230,13 @@ export function createPresentation(mount, feedback) {
     }
     return {
       show(state, dispatch,commands) {
-        home?.dispose();home=undefined;homeFont?.dispose();homeFont=undefined;font?.apply(panel);
+        skin?.apply(panel);home?.dispose();home=undefined;homeSkin?.dispose();homeSkin=undefined;homeFont?.dispose();homeFont=undefined;font?.apply(panel);
         activate = dispatch;mountScene(panel);feedback.textContent='';
         api=commands;
-        hud.connect({...commands,volume:()=>volume,setVolume:v=>{volume=v;sound.level();}},()=>objects.filter(o=>visible.has(o.id)).map(o=>({ label:pkg.text(o.label),enabled:!locked && enabled.includes(o.id),invoke:()=>fire(o.id) })));
+        hud.connect({...commands,volume:()=>volume,setVolume:v=>{volume=v;sound.level();}},()=>objects.filter(o=>visible.has(o.id)).map(o=>({ id:o.id,label:pkg.text(o.label),enabled:!locked && enabled.includes(o.id),invoke:()=>fire(o.id) })));
         updateMode();update(state); observer.observe(canvas);motion.show();
         preference.addEventListener('change',motion.preferences);
-        (title.hidden?panel.querySelector('header button'):title).focus({ preventScroll: true });
+        (title.hidden?panel.querySelector('[data-ui]:not([hidden]) > button:not(:disabled):not([hidden])'):title)?.focus({ preventScroll: true });
       },
       update, dialogue(line,...args){motion.speaking(line?.speakerRef);hud.dialogue(line,...args);}, focus,
       remount(state){mountScene(panel);update(state);},
@@ -241,7 +247,7 @@ export function createPresentation(mount, feedback) {
       feedback(value) {message=value;showMessage();},
       dispose() {
         preference.removeEventListener('change',motion.preferences);observer.disconnect();motion.dispose();sound.dispose();
-        font?.dispose();walker?.dispose();inspection.dispose();models?.dispose();hud.dispose();
+        font?.dispose();walker?.dispose();inspection.dispose();models?.dispose();hud.dispose();skin?.dispose();
       }
     };
   } };

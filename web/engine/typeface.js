@@ -9,6 +9,6 @@ export async function typeface(media){
   })().catch(()=>null));
   const rec=await faces.get(blob);if(!rec)return null;
   let live=false;
-  return {apply(el){if(!live){live=true;if(!rec.users++)document.fonts.add(rec.face);}el.style.setProperty('--hud-font',rec.name);},
+  return {apply(el){if(!live){live=true;if(!rec.users++)document.fonts.add(rec.face);}el.style.setProperty('--gd-config-font',rec.name);},
     dispose(){if(live){live=false;if(--rec.users===0)document.fonts.delete(rec.face);}}};
 }

@@ -41,7 +41,7 @@ test('overlay release loads a real 1.6 checkpoint without rewriting it or accept
   const store=storage(),old=await setup(store);
   await old.e.interact('lab');await old.e.interact('film');await old.c.save('a',0);
   const key=[...store.rows.keys()].find(k=>k.endsWith('|a')),saved=structuredClone(store.rows.get(key));
-  const h=await setup(store,await nightshift(),undefined,contracts);
+  const h=await setup(store,await nightshift('nightshift-2'),undefined,contracts);
   await h.c.load('a',1);
   assert.equal(h.e.status().context.scene,'scene:sky-lab');assert.deepEqual(h.e.inspect().state,old.e.inspect().state);
   assert.deepEqual(store.rows.get(key),saved);
@@ -64,6 +64,21 @@ test('one assembled, bilingual five-chapter package passes full preflight in bot
   await assert.rejects(buildRelease(files,out),/new directory/);
   assert.equal((await verifyRelease(out)).revision,'nightshift-1');
   await appendFile(join(out,'index.html'),' ');await assert.rejects(verifyRelease(out),/Integrity mismatch/);
+});
+test('nightshift-3 restores earned progress from both shipped GUI predecessors without rewriting their slots',async()=>{
+  const pin=async v=>compileContracts(...await Promise.all(['schema','catalogue'].map(async n=>
+    JSON.parse(await readFile(new URL(`../web/contracts/${v}/${n}.json`,import.meta.url))))));
+  const current=await pin('1.8.0'),files=await nightshift();
+  for(const [v,revision] of [['1.6.0','nightshift-1'],['1.7.0','nightshift-2']]){
+    const store=storage(),prior=await setup(store,await nightshift(revision),undefined,await pin(v));
+    await prior.e.interact('lab');await prior.e.interact('film');await prior.c.save('a',0);
+    const key=[...store.rows.keys()].find(k=>k.endsWith('|a')),saved=structuredClone(store.rows.get(key));
+    const themed=await setup(store,files,undefined,current);await themed.c.load('a',1);
+    assert.deepEqual(themed.e.inspect().state,prior.e.inspect().state);assert.deepEqual(themed.c.inventory(),prior.c.inventory());
+    assert.equal(themed.e.status().context.scene,'scene:sky-lab');assert.deepEqual(store.rows.get(key),saved);
+    store.rows.set(key,{...saved,record:{...saved.record,revision:'unlisted'}});
+    await assert.rejects(themed.c.load('a',1),code('SAVE.INCOMPATIBLE'));
+  }
 });
 test('budget and format errors identify content rather than activating an oversized or incompatible scene',async()=>{
   const files=new Map(game);edit(files,'manifest.json',m=>{m.budgets.assetBytes=2;});

@@ -1,0 +1,6 @@
+{
+  "kind": "view", "id": "shift-journal", "title": "ui.journal", "entry": "notes",
+  "pages": {
+    "notes": { "text": "ui.notes", "controls": [{ "id": "close", "label": "ui.notes.back" }] }
+  }
+}

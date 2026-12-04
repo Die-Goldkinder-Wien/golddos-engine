@@ -7,6 +7,8 @@ import {join,extname} from 'node:path';
 import {chromium,firefox,webkit} from 'playwright';
 import {nightshift} from '../tools/nightshift.mjs';
 import {buildRelease} from '../tools/release.mjs';
+import {serveFixture} from '../tools/serve-fixture.mjs';
+import {randomUUID} from 'node:crypto';
 
 let dir,browser,server,url;
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
@@ -27,6 +29,110 @@ async function setup(t,opts={}){
   const c=await browser.newContext({reducedMotion:'reduce',...opts});t.after(()=>c.close());const p=await c.newPage(),errors=[];
   p.setDefaultTimeout(7500);p.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));return p;
 }
+for(const device of ['keyboard','touch'])test(`content drawer (${device}): edge tab, modal animation, stable viewport and return focus`,async t=>{
+  const phone=device==='touch',viewport=phone?{width:390,height:780}:{width:1280,height:720};
+  const p=await setup(t,{viewport,hasTouch:phone,reducedMotion:'no-preference'});await p.goto(url+'?chapter=chapter:sky-observatory');
+  const tab=p.locator('[data-ui=shortcuts] [data-id=lasche]'),menu=p.locator('[data-ui=menu]'),canvas=p.locator('[data-ui=viewport]');
+  const press=async b=>{if(phone)await b.tap();else{await b.focus();await p.keyboard.press('Enter');}};
+  const box=await tab.boundingBox();assert.equal(box.x,0);assert.ok(box.y>0&&box.y+box.height<viewport.height&&box.width>=44);
+  assert.deepEqual(await canvas.boundingBox(),{x:0,y:0,...viewport});
+  // Sample on the same native click as the state change, before a slow test host can finish the transition.
+  await p.evaluate(()=>{window.travel=[];document.addEventListener('click',e=>{
+    const b=e.target.closest('button');
+    if(!['lasche','weiter'].includes(b?.dataset.id))return;
+    const d=document.querySelector('[data-ui=menu]'),panel=d.closest('.gd-ui');
+    const a=d.getAnimations().find(a=>a.transitionProperty==='transform');
+    window.travel.push({id:b.dataset.id,state:d.dataset.state,paused:panel.dataset.paused,modal:d.matches(':modal'),
+      moving:!!a&&a.effect.getKeyframes().length>=2,sceneBlocked:document.elementFromPoint(innerWidth-2,innerHeight/2)!==panel.querySelector('[data-ui=viewport]')});
+  });});
+  await press(tab);await menu.evaluate(d=>Promise.all(d.getAnimations().map(a=>a.finished)));
+  assert.deepEqual(await menu.boundingBox(),{x:0,y:0,width:phone?352:384,height:viewport.height});
+  assert.deepEqual(await canvas.boundingBox(),{x:0,y:0,...viewport});
+  assert.equal(await menu.evaluate(d=>getComputedStyle(d.querySelector('[data-ui=menu-items]')).gridTemplateColumns.split(' ').length),phone?2:1);
+  assert.equal(await menu.locator('[data-id=marke]').count(),0);
+  assert.equal(await menu.locator('[data-id=weiter]').evaluate(e=>e===document.activeElement),true);
+  await press(button(menu,'Einstellungen'));await press(button(menu,'Sprache'));await p.keyboard.press('Escape');
+  await menu.locator('[data-id=sprache]').waitFor();await press(button(menu,'Zurück'));
+  await press(button(menu,'Fortsetzen'));await menu.waitFor({state:'hidden'});
+  assert.deepEqual(await p.evaluate(()=>window.travel),['lasche','weiter'].map((id,i)=>({
+    id,state:i?'closing':'open',paused:'true',modal:true,moving:true,sceneBlocked:true})));
+  assert.equal(await tab.evaluate(e=>document.activeElement===e&&e.getAttribute('aria-expanded')==='false'),true);
+  assert.deepEqual(await canvas.boundingBox(),{x:0,y:0,...viewport});
+  await p.emulateMedia({reducedMotion:'reduce'});await press(tab);await press(button(menu,'Fortsetzen'));
+  assert.deepEqual(await p.evaluate(()=>window.travel.slice(2).map(s=>[s.state,s.moving,s.paused])),[['open',false,'true'],['closed',false,'false']]);
+});
+
+test('one content CSS edit styles title and late controls, scoped conditions replace HUD buttons only on the applicable scene',async t=>{
+  const p=await setup(t);
+  await p.route('**/ui/theme.css',async route=>{
+    const res=await route.fetch();await route.fulfill({response:res,body:(await res.text())+`
+      button { letter-spacing:1px }
+      [data-ui=actions] button { letter-spacing:2px }
+      [data-ui=actions] [data-id=film] { letter-spacing:3px }
+      [data-ui=actions] { order:10 }
+      [data-page=inventory] [data-id=film] { letter-spacing:4px }`});
+  });
+  await p.route('**/definitions/game/nightshift.json',async route=>{
+    const g=await (await route.fetch()).json(),scene={chapter:'chapter:sky-observatory',scene:'scene:sky-lab'};
+    g.hud.buttons.buch={...g.hud.buttons.dienstbuch,...scene,enabledWhen:{type:'core:item',params:{slot:'film'}}};
+    g.hud.shortcuts.push('buch');
+    g.hud.components.title={visibleWhen:{type:'core:value',params:{scope:'global',key:'entries',value:0}}};
+    g.hud.menu.pages.home.buttons=['fahrplan','dienstbeginn','ablage'];
+    await route.fulfill({json:g});
+  });
+  await p.route('**/definitions/event/sky-collect.json',async route=>{
+    const e=await (await route.fetch()).json();e.steps.push({type:'core:add',params:{scope:'global',key:'entries',amount:1}});
+    await route.fulfill({json:e});
+  });
+  const spacing=b=>b.evaluate(e=>getComputedStyle(e).letterSpacing);
+  await p.goto(url);const home=p.locator('[data-ui=home-menu]');await button(home,'Spiel starten').waitFor();
+  assert.deepEqual(await home.locator('button').evaluateAll(bs=>bs.map(b=>b.dataset.id)),['fahrplan','dienstbeginn','ablage']);
+  assert.equal(await spacing(button(home,'Spiel starten')),'1px');
+  assert.match(await home.locator('[data-ui=menu-heading]').evaluate(e=>getComputedStyle(e,'::before').backgroundImage),/blob:/);
+  assert.equal(await p.evaluate(()=>{const b=document.createElement('button');document.body.append(b);const s=getComputedStyle(b).letterSpacing;b.remove();return s;}),'normal');
+  await button(home,'Kapitel wählen').click();await button(home,'V · Erstes Licht · Nicht begonnen').click();
+  const shortcut=p.locator('[data-ui=shortcuts] [data-id=buch]'),world=p.locator('[data-ui=actions]');
+  assert.equal(await shortcut.isHidden(),true);await button(world,'Ins Fotolabor').click();await shortcut.waitFor();
+  assert.equal(await shortcut.isDisabled(),true);assert.equal(await spacing(button(world,'Zur Kuppel')),'2px');
+  assert.equal(await spacing(button(world,'Negativ einstecken')),'3px');assert.equal(await world.evaluate(e=>getComputedStyle(e).order),'10');
+  await button(world,'Negativ einstecken').click();await p.locator('[data-ui=scene-title]').waitFor({state:'hidden'});
+  await shortcut.click();const view=p.getByRole('dialog',{name:'Dienstbuch'});
+  assert.equal(await view.getAttribute('data-id'),'view:shift-journal');assert.equal(await spacing(button(view,'Buch zuklappen')),'1px');
+  await button(view,'Buch zuklappen').click();await button(p,'Rucksack').click();
+  assert.equal(await spacing(button(p.getByRole('dialog',{name:'Inventar'}),'Kometennegativ × 1')),'4px');
+});
+
+test('preview replaces CSS and image URLs on refresh, preserves the active scene on invalid CSS, and disposes the theme on legacy reset',async t=>{
+  const host=await serveFixture(0,{campaign:true});t.after(()=>host.close());const p=await setup(t),sessionId=randomUUID();
+  await p.addInitScript(()=>{window.revoked=[];const revoke=URL.revokeObjectURL.bind(URL);URL.revokeObjectURL=u=>{window.revoked.push(u);revoke(u);};});
+  await p.route('**/published/skin-*/**',async route=>{
+    const u=route.request().url(),revision=/\/published\/([^/]+)\//.exec(u)[1],res=await p.request.get(u.replace(revision,'nightshift-3'));
+    if(u.endsWith('/manifest.json')){const m=await res.json();m.revision=revision;await route.fulfill({json:m});}
+    else if(u.endsWith('/ui/theme.css'))await route.fulfill({response:res,body:revision==='skin-valid'?'.gd-ui button {letter-spacing:5px}':'.gd-ui {color #fff}'});
+    else await route.fulfill({response:res});
+    await res.dispose();
+  });
+  await p.goto(host.base+`dev/#session=${sessionId}`);await p.locator('html[data-preview=ready]').waitFor({state:'attached'});
+  const send=(operation,payload)=>p.evaluate(msg=>new Promise((resolve,reject)=>{
+    const chan=new BroadcastChannel(`golddos.preview.v1.${msg.sessionId}`);
+    const timeout=setTimeout(()=>{chan.close();reject(Error('Preview response missing'));},7500);
+    chan.onmessage=({data})=>{if(data.type==='response'&&data.requestId===msg.requestId){clearTimeout(timeout);chan.close();resolve(data);}};
+    chan.postMessage(msg);
+  }),{type:'request',sessionId,requestId:randomUUID(),protocolVersion:1,operation,payload});
+  const change=(expectedRunningRevision,requestedRevision)=>({expectedRunningRevision,requestedRevision});
+  assert.equal((await send('selectContext',{...change(null,'nightshift-3'),chapter:'chapter:sky-observatory',profile:'profile:sky-night',scene:'scene:sky-dome'})).outcome,'ok');
+  await button(p,'Ins Fotolabor').click();await button(p,'Negativ einstecken').click();
+  const tab=p.locator('[data-id=lasche]'),icon=()=>tab.locator('img').getAttribute('src'),old=await icon();
+  assert.equal((await send('refresh',change('nightshift-3','skin-invalid'))).diagnostic.code,'HUD.CSS');
+  assert.equal(await icon(),old);assert.equal(await p.evaluate(src=>window.revoked.includes(src),old),false);
+  const ok=await send('refresh',change('nightshift-3','skin-valid'));assert.equal(ok.context.scene,'scene:sky-lab');assert.equal(ok.outcome,'ok');
+  assert.equal(await button(p,'Negativ einstecken').count(),0);assert.equal(await tab.evaluate(e=>getComputedStyle(e).letterSpacing),'5px');
+  const current=await icon();assert.notEqual(current,old);
+  assert.deepEqual(await p.evaluate(src=>[window.revoked.includes(src),document.adoptedStyleSheets.length],old),[true,1]);
+  assert.equal((await send('reset',change('skin-valid','nightshift-2'))).outcome,'ok');
+  await button(p,'Spielmenü').click();await p.getByRole('dialog',{name:'Spiel pausiert'}).waitFor();
+  assert.deepEqual(await p.evaluate(src=>[window.revoked.includes(src),document.adoptedStyleSheets.length],current),[true,0]);
+});
 for(const device of ['desktop','phone'])test(`overlay HUD (${device}): messages, buttons, dialogs and chapter completion keep the scene anchored`,async t=>{
   const phone=device==='phone',viewport=phone?{width:390,height:780}:{width:1280,height:720};
   const p=await setup(t,{viewport,hasTouch:phone,deviceScaleFactor:phone?2:1});
@@ -64,7 +170,7 @@ test('compact HUD can switch from flow to overlay on rotation without stealing m
   const canvas=p.locator('.game-hud > canvas');await button(p,'Ins Fotolabor').waitFor();
   assert.ok((await canvas.boundingBox()).height<720);
   await button(p,'Spielmenü').click();await p.setViewportSize({width:390,height:780});
-  await p.getByRole('dialog',{name:'Spiel pausiert'}).waitFor();
+  await p.getByRole('dialog',{name:'Schichtpult'}).waitFor();
   await button(p,'Fortsetzen').tap();await p.locator('.game-hud nav').waitFor({state:'hidden'});
   assert.deepEqual(await canvas.boundingBox(),{x:0,y:0,width:390,height:780});
   await button(p,'Spielmenü').tap();await button(p,'Aktionen').tap();await button(p,'Ins Fotolabor').tap();
@@ -80,15 +186,19 @@ test('assembled static application reloads a real IndexedDB checkpoint from the 
   await p.getByText('Spielstand gespeichert.').waitFor();
   await p.goto(url);await button(p,'Spielstände').click();await button(p,'Spielstand A · Belegt').click();await button(p,'Laden').click();
   await p.getByRole('heading',{name:'Im Fotolabor'}).waitFor();assert.equal(await button(p,'Negativ einstecken').count(),0);
-  await button(p,'Spielmenü').click();await button(p,'Inventar').click();await button(p,'Kometennegativ × 1').waitFor();
+  await button(p,'Spielmenü').click();await button(p.getByRole('dialog',{name:'Schichtpult'}),'Rucksack').click();await button(p,'Kometennegativ × 1').waitFor();
   await button(p,'Zurück').click();await button(p,'Spielstände').click();await button(p,'Spielstand A · Belegt').click();await button(p,'Löschen').click();
   await p.getByText('Diesen lokalen Spielstand löschen?').waitFor();await button(p,'Löschen').click();await button(p,'Spielstand A · Leer').waitFor();
 });
 test('change language during dialogue keeps the logical node, choices and transaction; subsequent lines and chapters stay translated',async t=>{
   const p=await setup(t);await p.goto(url);await button(p,'Spiel starten').click();await button(p,'An der Auskunft fragen').click();
-  const d=p.getByRole('dialog',{name:'Auskunft'});await button(d,'Weiter').click();await button(d,'Spielmenü').click();
-  await button(p,'Sprache').click();await button(p,'English').click();
+  const d=p.getByRole('dialog',{name:'Auskunft'});await button(d,'Weiter').click();
+  assert.equal(await button(d,'Bitte den Durchgang öffnen.').evaluate(b=>getComputedStyle(b).borderRadius),'24px');
+  const old=await p.locator('[data-id=lasche] img').getAttribute('src');await button(d,'Spielmenü').click();
+  await button(p,'Einstellungen').click();await button(p,'Sprache').click();await button(p,'English').click();
   const en=p.getByRole('dialog',{name:'Station clerk'});await en.getByText('Would you like to go to the platform?').waitFor();
+  assert.notEqual(await p.locator('[data-id=lasche] img').getAttribute('src'),old);
+  assert.equal(await p.evaluate(()=>document.adoptedStyleSheets.length),1);
   await button(en,'Please open the gate.').click();await en.getByText('The passage on the right leads to the platform.').waitFor();
   await button(en,'Continue').click();await button(p,'Go to the platform').click();await button(p,'Take the train to the workshop').click();
   await p.getByText('Your shift log now contains 1 entry.').waitFor();await button(p,'Next chapter').click();await button(p,'Inspect the prism').waitFor();
@@ -107,16 +217,19 @@ test('one continuous release playthrough: station → workshop → archive → d
   // The actual WebGL path has dedicated coverage. This run proves the compiled campaign is finishable in 2D.
   await p.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return t==='webgl2'?null:get.call(this,t,...a);};});
   await p.reload();await click('Spiel starten');await click('An der Auskunft fragen');await click('Weiter');await click('Bitte den Durchgang öffnen.');await click('Weiter');
-  await click('Zum Bahnsteig');await click('Zug zur Signalwerkstatt nehmen');await click('Nächstes Kapitel');
+  await click('Zum Bahnsteig');await click('Zug zur Signalwerkstatt nehmen');await click('Spielmenü');await click('Dienstmarke zeigen');
+  await p.getByRole('status').getByText(/Stationsstempel/).waitFor();await click('Nächstes Kapitel');
   await click('Mira ansprechen');await click('Weiter');await click('Prisma untersuchen');await p.locator('.inspection-media').click();await click('Zeichen merken');
-  await click('Signal bestätigen');await p.getByRole('textbox',{name:'Anzahl der Impulse'}).fill('3');await click('Eingabe prüfen');await click('Erneut versuchen');
+  await click('Signal bestätigen');const field=p.getByRole('textbox',{name:'Anzahl der Impulse'});
+  assert.equal(await field.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 241, 206)');
+  await field.fill('3');await click('Eingabe prüfen');await click('Erneut versuchen');
   await p.getByRole('textbox',{name:'Anzahl der Impulse'}).fill('2');await click('Eingabe prüfen');await click('Signal senden');await click('Nächstes Kapitel');
   await click('Jona ansprechen');await click('Laufzettel annehmen');await click('Weiter');await click('Ins Nachtarchiv');await click('Fach drei öffnen');
   await click('Blaue Kapsel nehmen');await click('Zum Postschalter');await click('Abholung quittieren');await click('Nächstes Kapitel');
   await click('Rohrpost einstellen');await click('Blaue Linie · Sternwarte');await click('Kapsel abschicken');await click('Nächstes Kapitel');
-  await click('Ins Fotolabor');await click('Negativ einstecken');await click('Spielmenü');await click('Inventar');await click('Kometennegativ × 1');await click('Kombinieren mit …');
+  await click('Ins Fotolabor');await click('Negativ einstecken');await click('Rucksack');await click('Kometennegativ × 1');await click('Kombinieren mit …');
   await click('Dienstmarke');await p.getByText('Diese Gegenstände passen hier nicht zusammen.').waitFor();
-  await click('Leerer Diarahmen · Dia rahmen');await click('Zur Kuppel');await click('Spielmenü');await click('Inventar');await click('Gerahmtes Dia × 1');
+  await click('Leerer Diarahmen · Dia rahmen');await click('Zur Kuppel');await click('Rucksack');await click('Gerahmtes Dia × 1');
   await click('Dia in den Projektor schieben');await click('Projektor einschalten');await p.getByText('Belohnung: Erster Abzug des Nachtbildes').waitFor();
   await click('Spielmenü');await click('Spielstände');await click('Spielstand B · Leer');await click('Speichern');await p.getByText('Spielstand gespeichert.').waitFor();
   await p.reload();await click('Spielstände');await click('Spielstand B · Belegt');await click('Laden');await p.getByText('Belohnung: Erster Abzug des Nachtbildes').waitFor();

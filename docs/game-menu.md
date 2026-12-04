@@ -1,5 +1,7 @@
 # Game menus and viewport
 
+**Ab Schema 1.8:** [Menü, HUD und Dialoge im Content-Projekt gestalten](gui-themes.md) – mit Selector-Referenz, eigener Lasche, Buttons, Untermenüs und einem links einfahrenden Menü.
+
 The runtime and both reference pages start at a localised main menu. Start uses `game.entryChapter`; chapter selection uses the package's registered chapters and enforces `playerAccessible`. An explicit `?chapter=chapter:…` still uses direct entry. Studio preview retains its direct scene/profile entry, with the same renderer, pause menu and viewport as production.
 
 ## Content contract

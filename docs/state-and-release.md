@@ -2,6 +2,8 @@
 
 The [Night Shift source](../examples/nightshift/) composes five neutral Engine chapters into one game. The authoring-only [composer](../tools/nightshift.mjs) namespaces references and source text, connects the chapter outcomes and emits one ordinary package. The commercial Content Project is still an independent checkout.
 
+The current export, `nightshift-3`, uses [the 1.8 GUI contract](gui-themes.md) and accepts tested saves from `nightshift-1` and `nightshift-2`. `nightshift('nightshift-1')` and `nightshift('nightshift-2')` in the composer reproduce their original content.
+
 ## Play or deploy
 
 ```sh
