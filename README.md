@@ -36,12 +36,15 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 - **[M0: Conformance fixture](http://127.0.0.1:8000/conformance.html)** — operate the switch in Raum A, then follow the exit to Raum B.
 - **[M1: Waystation](http://127.0.0.1:8000/adventure.html)** — talk to the information desk. Decline or request access, finish the dialogue and try the gate. Returning to the desk offers a different choice after admission.
 
-Use the artwork or keyboard-accessible HUD buttons. On a narrow viewport, drag the scene horizontally. The same directory works under a URL prefix. Deployment needs no npm, build, database, CDN or Studio.
+Choose **Spiel starten** or **Kapitel wählen** on the title screen. Scenes fill the available browser window. Drag to pan on a narrow screen, or use the keyboard-accessible action buttons. Open **Spielmenü** (also available inside a dialogue) or press **P** to pause. **Fortsetzen** returns to the exact scene, dialogue line and choices. Restarting or selecting another chapter starts a fresh chapter after confirmation. The menu also offers native fullscreen when supported.
+
+The same directory works under a URL prefix. Deployment needs no npm, build, database, CDN or Studio.
 
 ## Shared contracts and preview
 
 - [`web/contracts/1.0.0/`](web/contracts/1.0.0/) — versioned JSON Schema and capability catalogue.
 - [`web/contracts/1.1.0/`](web/contracts/1.1.0/) and [Studio handoff](docs/m1-contracts.md) — dialogue, action sequences, layers and HUD configuration.
+- [`web/contracts/1.2.0/`](web/contracts/1.2.0/) and [menu / viewport handoff](docs/game-menu.md) — responsive HUD configuration, titles, chapter navigation and scene suspension.
 - [`docs/m0-contracts.md`](docs/m0-contracts.md) — package entry, validation, supported semantics, expected trace and requirement references.
 - [`docs/preview-v1.md`](docs/preview-v1.md) — same-origin Studio integration, messages, receipts and snapshot publication.
 - [`web/vendor/`](web/vendor/) — the pinned, licensed schema evaluator and integrity inventory.

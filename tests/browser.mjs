@@ -32,12 +32,13 @@ test('production uses only the external package and reports its absence', async 
     await route.fulfill({ response }); await response.dispose();
   });
   await page.reload();
+  await page.getByRole('button',{name:'Spiel starten'}).click();
   await page.getByRole('heading',{name:'Wartehalle'}).waitFor();
   assert.deepEqual(fixtureRequests,[], 'The production page must never request the demos');
 });
 
 test('M0 fixture in a subdirectory: real pixels, pan vs click, keyboard navigation and no preview transport', async t => {
-  const context = await browser.newContext({ viewport: { width:532, height:900 } }); t.after(()=>context.close());
+  const context = await browser.newContext({ viewport: { width:850, height:900 } }); t.after(()=>context.close());
   const foreign = [], errors = [];
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -50,18 +51,20 @@ test('M0 fixture in a subdirectory: real pixels, pan vs click, keyboard navigati
   });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${host.base}web/conformance.html#session=${randomUUID()}`);
+  await page.getByRole('button',{name:'Spiel starten'}).click();
   await page.getByRole('heading',{name:'Raum A'}).waitFor();
   const canvas = page.locator('canvas'), box = await canvas.boundingBox();
-  assert.equal(Math.round(box.width),500); assert.equal(Math.round(box.height),500);
+  assert.equal(Math.round(box.width),850); assert.ok(box.height>700);
+  const s=box.height/500; // original art height; camera left will be 200 scene units
   const exit = page.getByRole('button',{name:'Nach Raum B'});
   assert.equal(await exit.isDisabled(),true);
-  await page.mouse.move(box.x+400,box.y+270); await page.mouse.down();
-  await page.mouse.move(box.x+200,box.y+270,{steps:5}); await page.mouse.up();
+  await page.mouse.move(box.x+400*s,box.y+270*s); await page.mouse.down();
+  await page.mouse.move(box.x+200*s,box.y+270*s,{steps:5}); await page.mouse.up();
   assert.equal(await exit.isDisabled(),true);
   // A known interior pixel verifies that picking and drawing agree on the transformed artwork.
-  const pixel = await canvas.evaluate(c => [...c.getContext('2d').getImageData(400,250,1,1).data]);
+  const pixel = await canvas.evaluate((c,s) => [...c.getContext('2d').getImageData(400*s,250*s,1,1).data],s);
   assert.deepEqual(pixel,[243,188,97,255]);
-  await page.mouse.click(box.x+400,box.y+270);
+  await page.mouse.click(box.x+400*s,box.y+270*s);
   await exit.focus(); await page.keyboard.press('Enter'); await page.getByRole('heading',{name:'Raum B'}).waitFor();
   await page.getByRole('button',{name:'Zurück zu Raum A'}).click(); await exit.waitFor();
   assert.equal(await exit.isEnabled(),true);
@@ -75,6 +78,7 @@ test('phone viewport: touch controls reach the same destination', async t => {
   const context = await browser.newContext({viewport:{width:390,height:780},hasTouch:true});
   t.after(()=>context.close()); const page = await context.newPage();
   await page.goto(`${host.base}web/conformance.html`);
+  await page.getByRole('button',{name:'Spiel starten'}).tap();
   await page.getByRole('button',{name:'Schalter betätigen'}).tap();
   await page.setViewportSize({width:780,height:390});
   await page.getByRole('button',{name:'Nach Raum B'}).tap();
@@ -134,6 +138,7 @@ test('paired Studio-style tab: select, inspect, refresh, reject, reset, reconnec
   assert.equal(inspection.state.effectiveFlags.armed,true);
   assert.deepEqual(inspection.events.map(e=>e.type),['scene.active']);
   const production=await context.newPage(); await production.goto(`${host.base}web/conformance.html`);
+  await production.getByRole('button',{name:'Spiel starten'}).click();
   await production.getByRole('heading',{name:'Raum A'}).waitFor();
   assert.equal(await production.getByRole('button',{name:'Nach Raum B'}).isDisabled(),true);
 });

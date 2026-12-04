@@ -74,8 +74,12 @@ export async function openPackage(root, options = {}) {
     contracts.check('strings', table, where(locales.files[tag]));
     strings.set(tag, table);
   }
-  function text(key, source) {
+  function lookupText(key) {
     for (const table of strings.values()) if (own(table, key)) return table[key];
+  }
+  function text(key, source) {
+    const value = lookupText(key);
+    if (value !== undefined) return value;
     throw new EngineError('LOCALE.MISSING', `Missing text key ${key}.`, source);
   }
   text('engine.completed', where(locales.files[locales.default], undefined, '/engine.completed'));
@@ -110,6 +114,7 @@ export async function openPackage(root, options = {}) {
   function links(doc, ref) {
     const link = (target, kind, p) => reference(target, kind, at(ref, p));
     if (doc.kind === 'game' || doc.kind === 'chapter') {
+      if (doc.title) text(doc.title,at(ref,'/title'));
       const lists = doc.kind === 'game' ? [['chapters','chapter','entryChapter']] :
         [['scenes','scene','entryScene'], ['profiles','profile','entryProfile']];
       for (const [key, kind, entry] of lists) {
@@ -214,7 +219,7 @@ export async function openPackage(root, options = {}) {
   function retainMedia(media) {
     for (const id of assets.keys()) if (!media.has(id)) assets.delete(id);
   }
-  return { manifest, game, language, contracts, definition, entry, prepareScene, resolveAsset, retainMedia, text,
+  return { manifest, game, language, contracts, definition, entry, prepareScene, resolveAsset, retainMedia, text, lookupText,
     gameplaySignature, diagnostics: () => structuredClone([...warnings.values()]) };
 }
 

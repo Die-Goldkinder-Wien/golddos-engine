@@ -1,14 +1,55 @@
-:root { color-scheme: dark; font: 1rem/1.5 system-ui, sans-serif; background: #101923; color: #eef4fa; }
-body { max-width: 64rem; margin: auto; padding: 1rem; }
-h1 { margin: 0 0 .4rem; }
-canvas { width: 100%; height: min(60vh, 500px); display: block; background: #101923; touch-action: none; }
-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
-button { font: inherit; min-height: 44px; padding: .5rem 1rem; }
-button:focus-visible { outline: 3px solid #ffc766; outline-offset: 2px; }
-.game-hud { font-family: var(--hud-font, system-ui), sans-serif; color: var(--hud-text, inherit); background: var(--hud-surface, transparent); }
-.game-hud button:focus-visible { outline-color: var(--hud-accent, #ffc766); }
-.game-hud dialog { position: fixed; max-inline-size: min(34rem, 85vw); max-block-size: 45vh; overflow: auto; margin: auto;
-  background: var(--hud-surface, Canvas); color: var(--hud-text, CanvasText); border: 2px solid var(--hud-accent, currentColor); }
-.game-hud dialog[data-position="below"] { inset-block: auto 1rem; }
-.game-hud dialog[data-position="above"] { inset-block: 1rem auto; }
-.game-hud dialog div { display: flex; flex-wrap: wrap; gap: .5rem; }
+:root {
+  color-scheme: dark;
+  font: 1rem/1.45 system-ui, sans-serif;
+  background: #101923; color: #eef4fa;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; inline-size: 100%; block-size: 100%; }
+#game { inline-size: 100%; block-size: 100vh; block-size: 100dvh; }
+.game-hud, .home-screen {
+  inline-size: 100%; block-size: 100%; min-block-size: 0;
+  background: var(--hud-surface, #101923); color: var(--hud-text, #eef4fa);
+  font-family: var(--hud-font, system-ui), sans-serif;
+}
+.game-hud { display: flex; flex-direction: column; overflow: hidden; }
+.game-hud canvas {
+  order: 4; width: 100%; flex: 1 1 0; height: 0; min-height: 0;
+  display: block; background: #101923; touch-action: none;
+}
+.hud-header, .game-hud nav { display: flex; align-items: center; gap: .45rem; padding: .25rem max(.55rem,env(safe-area-inset-right)) .25rem max(.55rem,env(safe-area-inset-left)); }
+.hud-header { order: 0; padding-block-start: max(.25rem, env(safe-area-inset-top)); }
+.hud-header[data-side=end] button { order: 1; margin-inline-start: auto; }
+h1, h2 { font-size: clamp(1.1rem, 3vw, 1.65rem); line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.hud-header h1 { max-block-size: 2.4em; overflow-y: auto; }
+.game-hud nav { flex-wrap: wrap; max-height: 24vh; overflow-y: auto; }
+.game-hud > [role=status] { padding-inline: .55rem; margin: 0; max-height: 16vh; overflow-y: auto; }
+.game-hud > [role=status]:not(:empty) { padding-block: .25rem; }
+button {
+  font: inherit; color: inherit; background: var(--hud-surface, #26354a); border: 1px solid currentColor;
+  border-radius: .4rem; min-height: 44px; padding: .35rem .85rem; overflow-wrap: anywhere;
+}
+button:disabled { opacity: .55; } button:not(:disabled) { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--hud-accent, #ffc766); outline-offset: -3px; }
+.home-screen { display: grid; place-items: center; padding: 1rem; overflow: auto; }
+.home-card, .game-hud dialog {
+  border: 2px solid var(--hud-accent, #ffc766); border-radius: .65rem;
+  background: var(--hud-surface, #172533); color: var(--hud-text, #eef4fa);
+  padding: clamp(.8rem, 3vw, 1.5rem); max-inline-size: min(34rem, 96vw);
+  max-block-size: 90vh; max-block-size: 90dvh; overflow: auto;
+}
+.home-card, .menu-panel { inline-size: min(26rem, 96vw); }
+.menu-items { display: grid; gap: .5rem; margin-block-start: .8rem; }
+.home-card [role=alert]:empty, .menu-panel [role=alert]:empty { display: none; }
+.game-hud dialog { position: fixed; margin: auto; }
+dialog::backdrop { background: rgb(0 0 0 / .55); }
+.game-hud .dialogue-panel { max-block-size: 52dvh; }
+.dialogue-panel[data-position=below] { inset-block: auto max(.5rem, env(safe-area-inset-bottom)); }
+.dialogue-panel[data-position=above] { inset-block: max(.5rem, env(safe-area-inset-top)) auto; }
+.dialogue-panel div { display: flex; flex-wrap: wrap; gap: .5rem; }
+#feedback:empty { display: none; }
+#feedback { position: fixed; inset: auto .5rem .5rem; background: #33212a; padding: .5rem; margin: 0; }
+@media (max-height: 480px) {
+  .hud-header, .game-hud nav { padding-block: 0; }
+  .game-hud .dialogue-panel { max-block-size: 75dvh; }
+}

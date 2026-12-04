@@ -19,7 +19,8 @@ try {
     return new URL(`./published/${revision}/`, import.meta.url);
   };
   const contracts = await loadContracts(config.schemaSet ?? '1.0.0');
-  const engine = createEngine({ mode: 'development', presentation: createPresentation(document.querySelector('#game'), feedback),
+  const engine = createEngine({ mode: 'development', language:new URL(location.href).searchParams.get('lang') ?? undefined,
+    presentation: createPresentation(document.querySelector('#game'), feedback),
     open: async (root, options) => {
       const pkg = await openPackage(root, options);
       requireThat(pkg.manifest.packageId === config.packageId, 'ENTRY.PACKAGE', 'Package is outside this preview project.');

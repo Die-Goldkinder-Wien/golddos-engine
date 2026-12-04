@@ -2,10 +2,11 @@ import { openPackage } from './content.js';
 import { createState } from './state.js';
 import { EngineError, requireThat } from './diagnostics.js';
 import { playAction } from './story.js';
+import { sceneSuspension } from './suspension.js';
 
 /** Same lifecycle for production, isolated preview and headless tests. */
 export function createEngine({ open = openPackage, presentation, mode = 'production', language } = {}) {
-  let active, busy = false, generation = 0, job, prompt;
+  let active, busy = false, generation = 0, job, prompt, homeToken;
   const trace = [];
   function record(type, ref) {
     trace.push({ type, ref, generation, stateSequence: active.state.inspect().sequence });
@@ -18,13 +19,14 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
   }
   function status() {
     return {
-      readiness: busy ? 'busy' : active ? 'active' : 'idle', runningRevision: active?.pkg.manifest.revision ?? null,
+      readiness: busy ? 'busy' : active ? 'active' : 'idle', suspended: !!active?.gate?.paused, runningRevision: active?.pkg.manifest.revision ?? null,
       context: active ? { chapter: `chapter:${active.chapter.id}`, profile: `profile:${active.profile.id}`, scene: `scene:${active.prepared.scene.id}` } : null
     };
   }
   function viewState(ctx) {
     const enabled = ctx.prepared.scene.objects.filter(o => ctx.state.allows(o.when)).map(o => o.id);
-    return { enabled, locked: !!job && ctx === active, completed: ctx.state.inspect().earned.completed };
+    const paused = !!ctx.gate?.paused;
+    return { enabled, paused, locked: paused || (!!job && ctx === active), completed: ctx.state.inspect().earned.completed };
   }
   async function stage(pkg, chapter, profile, scene, state) {
     try {
@@ -39,21 +41,41 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
   function activate(next, fresh = false, owner) {
     const token = generation + 1;
     if (job && job !== owner) { cancel(); job = undefined; }
-    next.view?.show(viewState(next), id => interact(id, token));
+    next.gate = sceneSuspension(paused => {
+      if (active !== next) return;
+      record(paused ? 'scene.suspended' : 'scene.resumed', `scene:${next.prepared.scene.id}`);
+      next.view?.update(viewState(next));
+    });
+    const current = () => requireThat(token === generation,'ACTION.STALE','Menu belongs to an inactive scene.');
+    next.view?.show(viewState(next), id => interact(id, token), {
+      suspend: () => { current(); return suspend(); },
+      restart: () => { current(); return exclusive(()=>begin(next.pkg, `chapter:${next.chapter.id}`, `profile:${next.profile.id}`)); },
+      select: ref => { current(); return exclusive(()=>begin(next.pkg,ref)); }
+    });
     if (fresh) trace.length = 0;
     else if (active) record('scene.exited', `scene:${active.prepared.scene.id}`);
-    active?.view?.dispose();
-    active = next; generation = token;
+    const previous = active;
+    active = next; generation = token; homeToken = undefined;
+    previous?.view?.dispose();
     next.pkg.retainMedia(next.prepared.media);
     record('scene.active', `scene:${next.prepared.scene.id}`);
   }
-  async function enter(root, { chapter: chapterRef, profile: profileRef, scene, revision } = {}) {
+  async function begin(pkg, chapterRef, profileRef, scene) {
+    const { chapter, profile } = await pkg.entry(chapterRef, profileRef, scene);
+    requireThat(mode !== 'production' || chapter.playerAccessible !== false, 'ENTRY.DENIED', 'This chapter is unavailable to players.');
+    activate(await stage(pkg, chapter, profile, profile.scene, createState(chapter, profile)), true);
+  }
+  async function enter(root, { chapter: chapterRef, profile: profileRef, scene, revision, mainMenu = false } = {}) {
     return exclusive(async () => {
       const pkg = await open(root, { mode, language, expectedRevision: revision });
       if (mode === 'production') requireThat(!profileRef && !scene, 'ENTRY.DENIED', 'Profile selection is development-only.');
-      const { chapter, profile } = await pkg.entry(chapterRef, profileRef, scene);
-      requireThat(mode !== 'production' || chapter.playerAccessible !== false, 'ENTRY.DENIED', 'This chapter is unavailable to players.');
-      activate(await stage(pkg, chapter, profile, profile.scene, createState(chapter, profile)), true);
+      if (mainMenu && !chapterRef && !active && presentation?.mainMenu) {
+        const token=Symbol();homeToken=token;
+        await presentation.mainMenu(pkg, ref=>{
+          requireThat(token===homeToken, 'ACTION.STALE','Start menu is no longer active.');
+          return exclusive(()=>begin(pkg,ref));
+        });
+      } else await begin(pkg,chapterRef,profileRef,scene);
     });
   }
   async function refresh(root, expectedRunningRevision, revision) {
@@ -75,8 +97,13 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
   function cancel() {
     job?.abort(new EngineError('ACTION.CANCELLED', 'Action cancelled.'));
   }
+  function suspend() {
+    requireThat(active && !busy,'ENGINE.BUSY','No available scene to suspend.');
+    return active.gate.acquire();
+  }
   async function interact(id, token = generation) {
     requireThat(active && token === generation, 'ACTION.STALE', 'Interaction belongs to an inactive scene.');
+    requireThat(!active.gate.paused,'SCENE.SUSPENDED','Resume the scene before interacting.');
     requireThat(!job && !busy, 'ENGINE.BUSY', 'Another operation is in progress.');
     const ctx = active, { prepared, pkg, chapter, profile, state, view } = ctx;
     const obj = prepared.scene.objects.find(o => o.id === id);
@@ -92,7 +119,7 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
         }
         const abort = () => settle(reject,signal.reason);
         const respond = choice => {
-          if (prompt?.line !== line || signal.aborted) return false;
+          if (prompt?.line !== line || signal.aborted || ctx.gate.paused) return false;
           if (line.choices.length ? !line.choices.some(c=>c.id === choice) : choice !== null) return false;
           settle(resolve,choice); return true;
         };
@@ -104,7 +131,7 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
     try {
       changed();
       const {destination,outcome} = await playAction(obj.action, { state, library:prepared.library, text:pkg.text,
-        record:(type,ref)=>{ if (active === ctx) record(type,ref); }, changed, signal, ask, chapter:`chapter:${chapter.id}`,
+        record:(type,ref)=>{ if (active === ctx) record(type,ref); }, changed, signal, ask, wait:()=>ctx.gate.wait(signal), chapter:`chapter:${chapter.id}`,
         focus:params=>{
           requireThat(view?.focus,'FOCUS.UNAVAILABLE','This sequence requires a camera completion signal.');
           return view.focus(params,signal);
@@ -123,5 +150,5 @@ export function createEngine({ open = openPackage, presentation, mode = 'product
       diagnostics: active?.pkg.diagnostics() ?? [], enabled: active ? viewState(active).enabled : [], assets: active ? [...active.prepared.media.values()]
         .map(({ id, path, placeholder }) => ({ id, path, placeholder })) : [] };
   }
-  return { enter, interact, refresh, status, inspect, cancel, catalogue: () => active?.pkg.contracts.catalogue };
+  return { enter, interact, refresh, status, inspect, cancel, suspend, catalogue: () => active?.pkg.contracts.catalogue };
 }

@@ -1,6 +1,7 @@
 import { camera, drawOrder, pick } from './spatial.js';
 import { EngineError, diagnostic } from './diagnostics.js';
 import { configureHud } from './hud.js';
+import { menuLabels, populateMenu, theme } from './menu.js';
 
 async function decode(media, pkg) {
   if (media.placeholder) return null;
@@ -14,7 +15,15 @@ async function decode(media, pkg) {
 
 /** Stage decoded images and detached DOM. Keep the current scene until show(). */
 export function createPresentation(mount, feedback) {
-  return { async prepare(pkg, { scene, location, media }) {
+  let home;
+  return {
+    async mainMenu(pkg,select) {
+      const label=await menuLabels(pkg), screen=document.createElement('section'),card=document.createElement('section');
+      screen.className='home-screen';card.className='home-card';screen.lang=pkg.language; theme(screen,pkg.game.hud);
+      screen.append(card);mount.replaceChildren(screen);feedback.textContent='';
+      home?.dispose();home=populateMenu(card,pkg,label,{select});
+    },
+    async prepare(pkg, { scene, location, media }) {
     const images = new Map(await Promise.all([...media].map(async ([id, item]) => [id, await decode(item, pkg)])));
     const el = tag => document.createElement(tag);
     const panel = el('section'), title = el('h1'), canvas = el('canvas'), controls = el('nav'), result = el('p');
@@ -23,13 +32,14 @@ export function createPresentation(mount, feedback) {
     panel.lang = pkg.language; title.textContent = pkg.text(scene.title); title.tabIndex = -1;
     canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', title.textContent);
     controls.setAttribute('aria-label', title.textContent); result.setAttribute('role', 'status');
-    const dialogue = configureHud(panel,title,canvas,controls,result,pkg);
+    const hud = configureHud(panel,title,canvas,controls,result,pkg,await menuLabels(pkg),
+      d=>{feedback.textContent=`${d.code}: ${d.message}`;});
     const objects = [...scene.objects].sort(drawOrder), buttons = new Map();
     const layers = (location.layers ?? []).map(l => ({ ...l, scenery:true }));
     const drawList = [...layers, ...objects].sort((a,b) => (a.layer ?? 0)-(b.layer ?? 0) ||
       Number(!!b.scenery)-Number(!!a.scenery) || drawOrder(a,b));
     const completionText = pkg.text('engine.completed', { ref: 'engine:hud', pointer: '/engine.completed' });
-    let cam, left = 0, enabled = [], activate, drag, locked = false, message = '';
+    let cam, left = 0, enabled = [], activate, drag, locked = false, paused=false, pauseFocus, message = '';
     const fire = id => activate(id).then(() => {
       if (panel.isConnected && document.activeElement === document.body && !buttons.get(id).disabled) buttons.get(id).focus({preventScroll:true});
     }).catch(error => { const d = diagnostic(error); feedback.textContent = `${d.code}: ${d.message}`; });
@@ -47,7 +57,9 @@ export function createPresentation(mount, feedback) {
       const { width, height } = canvas.getBoundingClientRect();
       if (!width || !height) return;
       const dpr = devicePixelRatio || 1;
-      canvas.width = Math.round(width*dpr); canvas.height = Math.round(height*dpr);
+      const w=Math.round(width*dpr), h=Math.round(height*dpr);
+      if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
+      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
       cam = camera(location, width, height, left); left = cam.left;
       ctx.setTransform(dpr*cam.scale, 0, 0, dpr*cam.scale, dpr*(cam.pad-left*cam.scale), 0);
       paint(location.background, 0, 0, location.width, location.height);
@@ -87,45 +99,51 @@ export function createPresentation(mount, feedback) {
     function focus({target, durationMs = 180}, signal) {
       signal.throwIfAborted(); drag = null;
       const anchor = objects.find(o=>o.id===target);
-      canvas.scrollIntoView({block:'nearest',behavior:'instant'});
       const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : durationMs;
       return new Promise((resolve,reject) => {
-        const from = left, start = performance.now();
-        let frame;
-        function stop() { cancelAnimationFrame(frame); signal.removeEventListener('abort',stop); reject(signal.reason); }
+        const from = left;
+        let frame,elapsed=0,last=performance.now(),next=move;
+        function schedule(fn) { next=fn; if(!paused)frame=requestAnimationFrame(fn); }
+        pauseFocus=()=>{ cancelAnimationFrame(frame);if(!paused){last=performance.now();schedule(next);} };
+        function clean() { cancelAnimationFrame(frame);pauseFocus=undefined;signal.removeEventListener('abort',stop); }
+        function stop() { clean();reject(signal.reason); }
         function move(now) {
           const box = canvas.getBoundingClientRect();
-          if (!box.height || !box.width) { signal.removeEventListener('abort',stop); reject(new EngineError('FOCUS.HIDDEN','Scene viewport is hidden.')); return; }
+          if (!box.height || !box.width) { clean(); reject(new EngineError('FOCUS.HIDDEN','Scene viewport is hidden.')); return; }
           const visible = box.width*location.height/box.height;
           const to = Math.max(0, Math.min(location.width-visible,anchor.x-visible/2));
-          const t = duration ? Math.min(1,Math.max(0,(now-start)/duration)) : 1;
+          elapsed+=Math.max(0,now-last);last=now;
+          const t = duration ? Math.min(1,elapsed/duration) : 1;
           left = from + (to-from)*t; draw();
-          if (t < 1) frame = requestAnimationFrame(move);
-          else frame = requestAnimationFrame(time => {
+          if (t < 1) schedule(move);
+          else schedule(time => {
             // A resize (e.g. phone rotation) between drawing and acknowledgement
             // must not let the following action start against a stale viewport.
             const rect = canvas.getBoundingClientRect();
             if (rect.width !== box.width || rect.height !== box.height) { move(time); return; }
-            signal.removeEventListener('abort',stop); resolve();
+            clean(); resolve();
           });
         }
-        signal.addEventListener('abort',stop,{once:true}); frame = requestAnimationFrame(move);
+        signal.addEventListener('abort',stop,{once:true}); schedule(move);
       });
     }
     function update(state) {
       enabled = state.enabled; locked = state.locked;
+      if(paused!==state.paused){paused=state.paused;pauseFocus?.();}
       if (locked) drag = null;
+      hud.update(state);
       for (const [id,b] of buttons) b.disabled = locked || !enabled.includes(id);
       result.textContent = state.completed ? completionText : message; draw();
     }
     return {
-      show(state, dispatch) {
-        activate = dispatch; mount.replaceChildren(panel); feedback.textContent = '';
-        update(state); observer.observe(canvas); title.focus({ preventScroll: true });
+      show(state, dispatch,commands) {
+        home?.dispose();home=undefined;activate = dispatch; mount.replaceChildren(panel); feedback.textContent = '';
+        hud.connect(commands,()=>objects.map(o=>({ label:pkg.text(o.label),enabled:!locked && enabled.includes(o.id),invoke:()=>fire(o.id) })));
+        update(state); observer.observe(canvas); (title.hidden?panel.querySelector('header button'):title).focus({ preventScroll: true });
       },
-      update, dialogue, focus,
+      update, dialogue:hud.dialogue, focus,
       feedback(value) { message = value; result.textContent = value; },
-      dispose() { dialogue(null); observer.disconnect(); }
+      dispose() { hud.dispose(); observer.disconnect(); }
     };
   } };
 }

@@ -1,0 +1,6 @@
+{
+  "title":"Hauptmenü","open":"Spielmenü","paused":"Spiel pausiert","start":"Spiel starten",
+  "resume":"Fortsetzen","chapters":"Kapitel wählen","restart":"Kapitel neu starten","actions":"Aktionen",
+  "fullscreen":"Vollbild einschalten","windowed":"Vollbild verlassen","back":"Zurück","confirm":"Neu beginnen",
+  "discard":"Der aktuelle Kapitelverlauf wird verworfen.","loading":"Wird geladen …"
+}
