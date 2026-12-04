@@ -16,7 +16,7 @@ import {root,io,code} from './helpers.js';
 
 const release=compileContracts(...await Promise.all(['schema','catalogue'].map(async name=>
   JSON.parse(await readFile(new URL(`../web/contracts/1.6.0/${name}.json`,import.meta.url))))));
-const game=await nightshift(),opts=files=>({...io(files),contracts:release}), tick=()=>new Promise(setImmediate);
+const game=await nightshift('nightshift-1'),opts=files=>({...io(files),contracts:release}), tick=()=>new Promise(setImmediate);
 function storage(){
   const rows=new Map();
   return {rows,read:async k=>structuredClone(rows.get(k)??{version:0,record:null}),async compare(k,expected,record){
@@ -25,15 +25,34 @@ function storage(){
     const r={version:expected+1,record:structuredClone(record)};rows.set(k,r);return r;
   }};
 }
-async function setup(store,files=game,chapter='chapter:sky-observatory'){
+async function setup(store,files=game,chapter='chapter:sky-observatory',contracts=release){
   const h={};
-  h.e=createEngine({storage:store,open:(url,o)=>openPackage(url,{...opts(files),...o}),
+  h.e=createEngine({storage:store,open:(url,o)=>openPackage(url,{...io(files),contracts,...o}),
     presentation:{async prepare(pkg,scene){return {
       show(_,dispatch,c){h.c=c;h.press=dispatch;h.scene=scene;h.pkg=pkg;},update(){},dispose(){},report:d=>{h.error=d;},
       dialogue:(line,cb)=>{h.response=cb;},feedback:m=>{h.msg=m;},approach:async()=>{},focus:async()=>{},
       cameraLeft:()=>144
     };}}});await h.e.enter(root,{chapter});await tick();return h;
 }
+
+test('overlay release loads a real 1.6 checkpoint without rewriting it or accepting unrelated revisions',async()=>{
+  const contracts=compileContracts(...await Promise.all(['schema','catalogue'].map(async name=>
+    JSON.parse(await readFile(new URL(`../web/contracts/1.7.0/${name}.json`,import.meta.url))))));
+  const store=storage(),old=await setup(store);
+  await old.e.interact('lab');await old.e.interact('film');await old.c.save('a',0);
+  const key=[...store.rows.keys()].find(k=>k.endsWith('|a')),saved=structuredClone(store.rows.get(key));
+  const h=await setup(store,await nightshift(),undefined,contracts);
+  await h.c.load('a',1);
+  assert.equal(h.e.status().context.scene,'scene:sky-lab');assert.deepEqual(h.e.inspect().state,old.e.inspect().state);
+  assert.deepEqual(store.rows.get(key),saved);
+  for(const [changes,err] of [
+    [{revision:'another-revision'},'SAVE.INCOMPATIBLE'],[{packageId:'another-package'},'SAVE.INCOMPATIBLE'],
+    [{schemaSet:'1.5.0'},'SAVE.INCOMPATIBLE'],[{format:2},'SAVE.INCOMPATIBLE'],[{current:'chapter:absent'},'SAVE.INVALID']
+  ]){
+    store.rows.set(key,{...saved,record:{...saved.record,...changes}});
+    await assert.rejects(h.c.load('a',1),code(err));assert.equal(h.e.status().context.scene,'scene:sky-lab');
+  }
+});
 
 test('one assembled, bilingual five-chapter package passes full preflight in both languages; release contains only declared resources',async t=>{
   for(const language of ['en','de'])assert.equal((await validatePackage(root,{...opts(game),language})).status,'passed');

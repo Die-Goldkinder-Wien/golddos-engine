@@ -64,8 +64,31 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 .inspection-panel form input { display:block; max-width:100%; min-height:44px; font:inherit; }
 .view-actions { display:flex; flex-wrap:wrap; gap:.4rem; margin-block-start:.5rem; }
 .graphics-status { order:7; font-size:.85rem; padding-inline:.55rem; margin:0; }
+
+/* Overlay mode: the scene always fills the mount. Only the HUD rows participate
+   in flex layout; the transparent spacer between them must pass hits to the scene. */
+.game-hud[data-layout=overlay] {
+  position:relative; isolation:isolate;
+  padding: max(.35rem,env(safe-area-inset-top)) max(.55rem,env(safe-area-inset-right))
+           max(.35rem,env(safe-area-inset-bottom)) max(.55rem,env(safe-area-inset-left));
+}
+.game-hud[data-layout=overlay] > canvas { position:absolute; inset:0; z-index:-1; height:100%; width:100%; }
+.game-hud[data-layout=overlay]::before { content:""; order:4; flex:1 1 0; pointer-events:none; }
+.game-hud[data-layout=overlay] .hud-header { padding:0; pointer-events:none; }
+.game-hud[data-layout=overlay] .hud-header button { pointer-events:auto; }
+.game-hud[data-layout=overlay] nav { align-self:flex-start; max-width:100%; padding:0; pointer-events:none; }
+.game-hud[data-layout=overlay] nav button { max-width:100%; pointer-events:auto; }
+.game-hud[data-layout=overlay] :is(h1,[role=status],.graphics-status,.chapter-finish) {
+  inline-size:fit-content; max-inline-size:100%; min-inline-size:0; overflow-wrap:anywhere;
+  color:var(--hud-text,#eef4fa); background:var(--hud-surface,#172533); border-radius:.4rem;
+}
+.game-hud[data-layout=overlay] h1 { padding:.15rem .55rem; }
+.game-hud[data-layout=overlay] .graphics-status { max-height:12vh; overflow:auto; }
 #feedback:empty { display: none; }
 #feedback { position: fixed; inset: auto .5rem .5rem; background: #33212a; padding: .5rem; margin: 0; }
+.game-hud[data-layout=overlay] > #feedback {
+  position:static; order:8; align-self:flex-start; max-height:16vh; max-width:100%; overflow:auto; border-radius:.4rem;
+}
 @media (max-height: 480px) {
   .hud-header, .game-hud nav { padding-block: 0; }
   .game-hud .dialogue-panel { max-block-size: 75dvh; }

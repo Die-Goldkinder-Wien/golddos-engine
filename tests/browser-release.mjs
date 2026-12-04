@@ -27,6 +27,51 @@ async function setup(t,opts={}){
   const c=await browser.newContext({reducedMotion:'reduce',...opts});t.after(()=>c.close());const p=await c.newPage(),errors=[];
   p.setDefaultTimeout(7500);p.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));return p;
 }
+for(const device of ['desktop','phone'])test(`overlay HUD (${device}): messages, buttons, dialogs and chapter completion keep the scene anchored`,async t=>{
+  const phone=device==='phone',viewport=phone?{width:390,height:780}:{width:1280,height:720};
+  const p=await setup(t,{viewport,hasTouch:phone,deviceScaleFactor:phone?2:1});
+  const press=b=>phone?b.tap():b.click(),click=name=>press(button(p,name));
+  await p.goto(url+'?chapter=chapter:sky-observatory');await click('Ins Fotolabor');
+  await p.getByRole('heading',{name:'Im Fotolabor'}).waitFor();
+  const canvas=p.locator('.game-hud > canvas');
+  const geometry=()=>canvas.evaluate(c=>{
+    const r=c.getBoundingClientRect();return [r.x,r.y,r.width,r.height,c.width,c.height];
+  });
+  const start=await geometry();
+  assert.deepEqual(start,[0,0,viewport.width,viewport.height,viewport.width*(phone?2:1),viewport.height*(phone?2:1)]);
+  assert.equal(await p.getByRole('status').textContent(),'');
+  // The door's world coordinate is measured before the controls and message change.
+  const s=start[3]/420,door={x:Math.max(0,(start[2]-900*s)/2)+111*s,y:260*s};
+  await click('Negativ einstecken');await p.getByRole('status').filter({hasText:'Das Negativ steckt'}).waitFor();
+  assert.equal(await button(p,'Negativ einstecken').count(),0);assert.deepEqual(await geometry(),start);
+  assert.equal(await p.evaluate(({x,y})=>document.elementFromPoint(x,y)===document.querySelector('.game-hud > canvas'),door),true);
+  if(phone)await p.touchscreen.tap(door.x,door.y);else await p.mouse.click(door.x,door.y);
+  await p.getByRole('heading',{name:'Unter der Kuppel'}).waitFor();
+  await click('Spielmenü');await click('Kapitel wählen');await click('IV · Zustellung · Nicht begonnen');
+  await click('Rohrpost einstellen');await p.getByRole('dialog',{name:'Weichenrad'}).waitFor();
+  assert.deepEqual(await geometry(),start);
+  await click('Blaue Linie · Sternwarte');await click('Kapsel abschicken');
+  await p.getByText('Belohnung: Dankkarte der Sternwarte').waitFor();
+  assert.deepEqual(await geometry(),start);await click('Nächstes Kapitel');await button(p,'Ida ansprechen').waitFor();
+});
+test('compact HUD can switch from flow to overlay on rotation without stealing menu focus or scene input',async t=>{
+  const p=await setup(t,{viewport:{width:1280,height:720},hasTouch:true});
+  await p.route('**/definitions/game/nightshift.json',async route=>{
+    const g=await (await route.fetch()).json();delete g.hud.layout;
+    g.hud.compactLayout={mode:'overlay',controls:'menu',title:'below',status:'above'};await route.fulfill({json:g});
+  });
+  await p.goto(url+'?chapter=chapter:sky-observatory');
+  const canvas=p.locator('.game-hud > canvas');await button(p,'Ins Fotolabor').waitFor();
+  assert.ok((await canvas.boundingBox()).height<720);
+  await button(p,'Spielmenü').click();await p.setViewportSize({width:390,height:780});
+  await p.getByRole('dialog',{name:'Spiel pausiert'}).waitFor();
+  await button(p,'Fortsetzen').tap();await p.locator('.game-hud nav').waitFor({state:'hidden'});
+  assert.deepEqual(await canvas.boundingBox(),{x:0,y:0,width:390,height:780});
+  await button(p,'Spielmenü').tap();await button(p,'Aktionen').tap();await button(p,'Ins Fotolabor').tap();
+  await p.getByRole('heading',{name:'Im Fotolabor'}).waitFor();
+  await p.setViewportSize({width:1280,height:720});await button(p,'Negativ einstecken').waitFor();
+  assert.ok((await canvas.boundingBox()).height<720);
+});
 test('assembled static application reloads a real IndexedDB checkpoint from the title screen',async t=>{
   const p=await setup(t);await p.goto(url+'?chapter=chapter:sky-observatory');
   await p.waitForFunction(()=>[...document.fonts].some(f=>f.family.startsWith('GoldDOSFace')&&f.status==='loaded'));

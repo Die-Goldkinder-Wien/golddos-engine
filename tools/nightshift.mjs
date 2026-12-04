@@ -4,8 +4,10 @@ import {readFixture} from './fixture-revisions.mjs';
 const examples=new URL('../examples/nightshift/',import.meta.url), json=async name=>JSON.parse(await readFile(new URL(name,examples)));
 const type=(type,params)=>({type:`core:${type}`,params});
 
-export async function nightshift(){
-  const game=await json('game.json'),de=await json('de.json'),en=await json('en.json');
+export async function nightshift(revision='nightshift-2'){
+  if(!['nightshift-1','nightshift-2'].includes(revision))throw Error('Unknown Night Shift revision.');
+  const original=revision==='nightshift-1';
+  const game=await json(original?'game-1.json':'game.json'),de=await json('de.json'),en=await json('en.json');
   const files=new Map(),assets={},defs={},caps={'core:add':1},docs=new Map();
   for(const name of ['lato-regular.woff2','OFL.txt'])files.set(`type/${name}`,await readFile(new URL(`type/${name}`,examples)));
   assets['asset:shift-font']={category:'font',production:{description:'Lato Regular, OFL 1.1; see type/OFL.txt.',status:'final',optional:true},
@@ -60,9 +62,9 @@ export async function nightshift(){
   const put=(f,v)=>files.set(f,Buffer.from(JSON.stringify(v,null,2)+'\n'));
   for(const [ref,doc] of docs){const path=`definitions/${doc.kind}/${doc.id}.json`;defs[ref]=path;put(path,doc);}
   put('assets.json',assets);put('locales/de.json',de);put('locales/en.json',en);
-  put('manifest.json',{packageId:'nightshift',packageVersion:'1.0.0',revision:'nightshift-1',schemaSet:'1.6.0',
+  put('manifest.json',{packageId:'nightshift',packageVersion:original?'1.0.0':'1.1.0',revision,schemaSet:original?'1.6.0':'1.7.0',
     budgets:{assetBytes:262144,sceneBytes:1048576,objects:64},notices:['type/OFL.txt'],
-    requires:{major:1,minMinor:6,capabilities:caps},entryGame:'game:nightshift',definitions:defs,assetRegistry:'assets.json',
+    requires:{major:1,minMinor:original?6:7,capabilities:caps},entryGame:'game:nightshift',definitions:defs,assetRegistry:'assets.json',
     locales:{default:'de',files:{de:'locales/de.json',en:'locales/en.json'},required:['de','en']}});
   return files;
 }

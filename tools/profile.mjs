@@ -15,7 +15,8 @@ try{
     const css=document.createElement('link');css.rel='stylesheet';css.href=base+'web/engine/style.css';
     await new Promise((ok,fail)=>{css.onload=ok;css.onerror=fail;document.head.append(css);});
     const game=document.createElement('main'),feedback=document.createElement('p');game.id='game';feedback.id='feedback';document.body.replaceChildren(game,feedback);
-    const e=createEngine({mode:'development',presentation:createPresentation(game,feedback)}), root=base+'dev/published/nightshift-1/';
+    const config=await (await fetch(base+'dev/config.json')).json();
+    const e=createEngine({mode:'development',presentation:createPresentation(game,feedback)}), root=base+`dev/published/${config.defaultRevision}/`;
     const before=performance.now();await e.enter(root,{chapter:'chapter:shop-light'});const startup=performance.now()-before;
     await new Promise(ok=>{const t=performance.now();function frame(n){if(n-t>=2300)ok();else requestAnimationFrame(frame);}requestAnimationFrame(frame);});
     const animated=e.inspect();await e.enter(root,{chapter:'chapter:sky-observatory'});

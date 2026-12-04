@@ -54,6 +54,7 @@ The same directory works under a URL prefix. Deployment needs no npm, build, dat
 - [`web/contracts/1.4.0/`](web/contracts/1.4.0/) and [chapter handoff](docs/chapters.md) — objectives, rewards, entry profiles, re-entry and replay.
 - [`web/contracts/1.5.0/`](web/contracts/1.5.0/) and [interaction handoff](docs/interactions.md) — approach movement, entity instances, contextual verbs, inventory recipes, dialogue history and puzzle guidance.
 - [`web/contracts/1.6.0/`](web/contracts/1.6.0/) and [state / release handoff](docs/state-and-release.md) — typed and shared state, save slots, localised messages, live language switching and versioned static releases.
+- [`web/contracts/1.7.0/`](web/contracts/1.7.0/) — [opt-in overlay HUD](docs/game-menu.md#keep-the-scene-still-when-buttons-or-messages-appear). Night Shift fills the viewport even when status messages or action buttons appear.
 - [`docs/m0-contracts.md`](docs/m0-contracts.md) — package entry, validation, supported semantics, expected trace and requirement references.
 - [`docs/preview-v1.md`](docs/preview-v1.md) — same-origin Studio integration, messages, receipts and snapshot publication.
 - [`web/vendor/`](web/vendor/) — pinned, licensed runtime libraries and integrity inventory.

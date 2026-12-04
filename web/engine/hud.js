@@ -20,12 +20,14 @@ export function configureHud(panel,title,canvas,controls,status,pkg,label,onErro
   dialogue.className='dialogue-panel';menu.className='menu-panel';toolbar.className='hud-header';
   toolbar.append(opener,skip);panel.append(toolbar,title,canvas,controls,status,finish,dialogue,menu);
   function arrange() {
-    layout={ title:'above',controls:config.controls ?? 'below',status:'below',menuSide:'end',dialogue:config.dialogue ?? 'below',
+    layout={ mode:'flow',title:'above',controls:config.controls ?? 'below',status:'below',menuSide:'end',dialogue:config.dialogue ?? 'below',
       ...config.layout,...(media.matches ? config.compactLayout : {}) };
+    panel.dataset.layout=layout.mode;
     const parent=layout.title==='below' ? panel : toolbar;
     if(title.parentElement!==parent)parent.append(title);
     title.hidden=layout.title==='hidden'; title.style.order=layout.title==='below'?'6':'0';
-    controls.style.order=layout.controls==='above'?'2':'5';status.style.order=layout.status==='above'?'3':'7';
+    controls.style.order=layout.controls==='above'?'2':layout.mode==='overlay'?'9':'5';
+    status.style.order=layout.status==='above'?'3':'7';
     controls.hidden=layout.controls==='menu' || !!(locked && layout.hideControlsWhenBusy);
     toolbar.dataset.side=layout.menuSide;dialogue.dataset.position=layout.dialogue;
   }

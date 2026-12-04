@@ -17,6 +17,15 @@ function fixture() {
   return files;
 }
 const opts=files=>({...io(files),contracts});
+test('stable HUD layout is opt-in in 1.7 and works as a compact override',async()=>{
+  async function pin(version){return compileContracts(...await Promise.all(['schema','catalogue'].map(async name=>
+    JSON.parse(await readFile(new URL(`../web/contracts/${version}/${name}.json`,import.meta.url))))));}
+  const current=await pin('1.7.0'),prior=await pin('1.6.0'),g=JSON.parse(station.get('game.json'));
+  current.check('game',g);
+  g.hud.layout={mode:'flow'};g.hud.compactLayout={mode:'overlay',controls:'menu'};
+  current.check('game',g);assert.throws(()=>prior.check('game',g),code('SCHEMA.INVALID'));
+  g.hud.compactLayout.mode='unsupported';assert.throws(()=>current.check('game',g),code('SCHEMA.INVALID'));
+});
 test('HUD config validates declared placements, localised titles and independent small-screen overrides',async()=>{
   const files=fixture();
   edit(files,'game.json',g=>{g.title='scene.entrance';g.hud.compactLayout={controls:'menu',title:'hidden'};});

@@ -22,12 +22,16 @@ async function decode(media, pkg) {
 /** Stage decoded images and detached DOM. Keep the current scene until show(). */
 export function createPresentation(mount, feedback) {
   let home,homeFont,volume=1;
+  function mountScene(panel){
+    // Keep the live alert with the HUD so overlay layout can stack it clear of the buttons.
+    panel.append(feedback);mount.replaceChildren(panel);
+  }
   return {
     async mainMenu(pkg,select,commands) {
       const label=await menuLabels(pkg), screen=document.createElement('section'),card=document.createElement('section');
       screen.className='home-screen';card.className='home-card';screen.lang=pkg.language; theme(screen,pkg.game.hud);
       homeFont?.dispose();homeFont=pkg.game.hud?.fontAsset?await typeface(await pkg.resolveAsset(pkg.game.hud.fontAsset)):null;homeFont?.apply(screen);
-      screen.append(card);mount.replaceChildren(screen);feedback.textContent='';
+      screen.append(card,feedback);mount.replaceChildren(screen);feedback.textContent='';
       home?.dispose();home=populateMenu(card,pkg,label,{select,...commands});
     },
     async prepare(pkg, { scene, location, media, library, cameraLeft=0,walkPosition }) {
@@ -221,7 +225,7 @@ export function createPresentation(mount, feedback) {
     return {
       show(state, dispatch,commands) {
         home?.dispose();home=undefined;homeFont?.dispose();homeFont=undefined;font?.apply(panel);
-        activate = dispatch;mount.replaceChildren(panel);feedback.textContent='';
+        activate = dispatch;mountScene(panel);feedback.textContent='';
         api=commands;
         hud.connect({...commands,volume:()=>volume,setVolume:v=>{volume=v;sound.level();}},()=>objects.filter(o=>visible.has(o.id)).map(o=>({ label:pkg.text(o.label),enabled:!locked && enabled.includes(o.id),invoke:()=>fire(o.id) })));
         updateMode();update(state); observer.observe(canvas);motion.show();
@@ -229,7 +233,7 @@ export function createPresentation(mount, feedback) {
         (title.hidden?panel.querySelector('header button'):title).focus({ preventScroll: true });
       },
       update, dialogue(line,...args){motion.speaking(line?.speakerRef);hud.dialogue(line,...args);}, focus,
-      remount(state){mount.replaceChildren(panel);update(state);},
+      remount(state){mountScene(panel);update(state);},
       inspection:inspection.show, animate:motion.animate,effect:motion.effect,sound:sound.play,rendering:()=>simplified?`${models?.status()??'2d'}:simplified`:models?.status()??'2d',
       cameraLeft:()=>left, report,
       walkPosition:walker?.position,approach:walker?.move,frameMetrics:motion.metrics,

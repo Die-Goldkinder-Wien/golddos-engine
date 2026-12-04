@@ -31,7 +31,7 @@ The request schema is [`dev/contracts/preview-v1.json`](../dev/contracts/preview
 | `reset` | Both revision fields. Re-enter the selected chapter and profile from scratch at the profile's initial scene. |
 | `inspect` | `{}`. Detached state (effective flags, supplied prerequisites and earned outcomes), most recent 128 lifecycle/event entries, eligible target IDs, active asset choices and recent diagnostics. |
 
-Newer Engine schema sets add objectives, first-completion records, entry reason/point, target regions/actions, inventory provenance, puzzle hints, scoped values and local resource/scene/frame metrics to inspection. `--nightshift` serves the complete bilingual `nightshift-1` snapshot. The development context remains isolated from production IndexedDB slots.
+Newer Engine schema sets add objectives, first-completion records, entry reason/point, target regions/actions, inventory provenance, puzzle hints, scoped values and local resource/scene/frame metrics to inspection. `--nightshift` defaults to the bilingual `nightshift-2` snapshot with the overlay HUD; `nightshift-1` is also available by revision. The development context remains isolated from production IndexedDB slots.
 
 Replies contain `type:"response"`, `protocolVersion`, `sessionId`, `instanceId`, `requestId`, `operation`, `outcome:"ok"|"error"`, `requestedRevision`, `runningRevision`, `readiness` and `context`. Successful mutations also include `appliedRevision`. A save or HTTP success is **not** an activation acknowledgement. Update the displayed running revision only from an Engine reply; an old receipt's `appliedRevision` can differ from today's `runningRevision`. Ignore replies from obsolete instances/requests.
 

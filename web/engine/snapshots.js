@@ -31,7 +31,11 @@ export function snapshot(ctx){
 /** Validate into detached attempts. No active view/state or storage writes until this whole operation succeeds. */
 export async function restoreSnapshot(pkg,data,mode){
   keys(data,['format','packageId','schemaSet','revision','current','global','sharedItems','records','attempts']);
-  requireThat(data.format===1&&data.packageId===pkg.manifest.packageId&&data.schemaSet===pkg.manifest.schemaSet&&data.revision===pkg.manifest.revision,
+  // A presentation-only release can explicitly name a prior state-compatible
+  // release. Package identity, format and every state check below still apply.
+  const sameRelease=r=>r.schemaSet===data.schemaSet&&r.revision===data.revision;
+  requireThat(data.format===1&&data.packageId===pkg.manifest.packageId&&
+    (sameRelease(pkg.manifest)||pkg.game.saves?.acceptFrom?.some(sameRelease)),
     'SAVE.INCOMPATIBLE','The save belongs to a different content revision or format.');
   const allowed=pkg.game.chapters;
   check(object(data.records)&&object(data.attempts)&&own(data.attempts,data.current),'Missing active chapter checkpoint.');
