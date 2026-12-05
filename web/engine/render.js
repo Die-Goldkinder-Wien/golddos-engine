@@ -22,7 +22,7 @@ async function decode(media, pkg) {
 }
 
 /** Stage decoded images and detached DOM. Keep the current scene until show(). */
-export function createPresentation(mount, feedback) {
+export function createPresentation(mount, feedback, {onMount=()=>{}}={}) {
   let home,homeFont,homeSkin,volume=1;
   part(feedback,'alert');
   function mountScene(panel){
@@ -37,6 +37,7 @@ export function createPresentation(mount, feedback) {
       homeSkin?.dispose();homeFont?.dispose();homeFont=font;homeFont?.apply(screen);homeSkin=skin;skin?.apply(screen);
       screen.append(card,feedback);mount.replaceChildren(screen);feedback.textContent='';
       home?.dispose();home=populateMenu(card,pkg,label,{select,...commands,icon:skin?.icon});
+      onMount(pkg);
     },
     async prepare(pkg, { scene, location, media, library, cameraLeft=0,walkPosition }) {
     const images = new Map(await Promise.all([...media].filter(([,m])=>!m.category||m.category==='image')
@@ -237,9 +238,10 @@ export function createPresentation(mount, feedback) {
         updateMode();update(state); observer.observe(canvas);motion.show();
         preference.addEventListener('change',motion.preferences);
         (title.hidden?panel.querySelector('[data-ui]:not([hidden]) > button:not(:disabled):not([hidden])'):title)?.focus({ preventScroll: true });
+        onMount(pkg);
       },
       update, dialogue(line,...args){motion.speaking(line?.speakerRef);hud.dialogue(line,...args);}, focus,
-      remount(state){mountScene(panel);update(state);},
+      remount(state){mountScene(panel);update(state);onMount(pkg);},
       inspection:inspection.show, animate:motion.animate,effect:motion.effect,sound:sound.play,rendering:()=>simplified?`${models?.status()??'2d'}:simplified`:models?.status()??'2d',
       cameraLeft:()=>left, report,
       walkPosition:walker?.position,approach:walker?.move,frameMetrics:motion.metrics,

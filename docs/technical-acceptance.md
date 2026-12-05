@@ -10,6 +10,7 @@ Run the [verification commands](../README.md#verify) in a clean Engine checkout.
 | Local slots and localisation | `tests/checkpoints.test.js` exercises compatible restores, rejection without rewriting a slot, conflicts and translated message parameters. |
 | Development preview | `tests/preview.test.js` checks the protocol boundary. `tests/browser.mjs` pairs two real tabs, refreshes the active package and rejects an invalid revision. |
 | Static delivery | `tests/release.test.js` checks the public directory layout, builds from a Content Project directory, checks the release inventory and detects a modified file. |
+| Web metadata and portability | `tests/web-metadata.test.js` verifies both CLI export modes, escaping, registry images, title fallbacks and generated HTML hashes. `tests/browser.mjs` serves one unchanged release on two independent origins with different prefix depths, decodes the icons, plays a scene, switches languages and checks public share tags with JavaScript disabled. |
 
 ## GUI contract (§5.1.1.1)
 

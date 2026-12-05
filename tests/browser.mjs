@@ -1,8 +1,15 @@
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {chromium,firefox,webkit} from 'playwright';
-import {testHost} from './support/host.js';
+import {testHost,hostRelease} from './support/host.js';
+import {webFixture} from './fixtures/web.js';
+import {edit} from './fixtures/package.js';
+import {buildRelease} from '../tools/release.mjs';
+import {verifyRelease} from '../tools/verify-release.mjs';
 
 let host,browser,url;
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
@@ -24,6 +31,70 @@ test('production reports an absent Content Project and starts when it is supplie
   assert.equal(await p.locator('canvas').count(),0);
   await p.unroute(url+'content/**');await p.reload();await button(p,'Start game').click();
   await p.getByRole('heading',{name:'Scene A'}).waitFor();
+  assert.equal(await p.title(),'Title','the 1.9 game title works without a web declaration');
+});
+
+async function exportSite(t,files,options){
+  const tmp=await mkdtemp(join(tmpdir(),'gold-published-')),site=join(tmp,'site'),hosts=[];
+  t.after(async()=>{await Promise.all(hosts.map(h=>h.close()));await rm(tmp,{recursive:true,force:true});});
+  await buildRelease(files,site,options);await verifyRelease(site);
+  return async prefix=>{const h=await hostRelease(site,prefix);hosts.push(h);return h.url;};
+}
+test('one portable export plays from two independent origins and path depths, including real media and icon files',async t=>{
+  const serve=await exportSite(t,webFixture()),a=await serve('/game/'),b=await serve('/test/library/item/play/');
+  assert.notEqual(new URL(a).origin,new URL(b).origin);
+  assert.equal(await (await fetch(a)).text(),await (await fetch(b)).text());
+  for(const base of [a,b]){
+    const p=await setup(t),foreign=[],seen=[];
+    await p.route('**/*',route=>{
+      const u=route.request().url();
+      if(/^https?:/.test(u)&&!u.startsWith(base)){foreign.push(u);return route.abort();}
+      seen.push(u);return route.continue();
+    });
+    await p.goto(base);await button(p,'Spiel starten').waitFor();
+    assert.equal(await p.title(),'Tab <A> & "B"');
+    for(const [rel,path] of [['icon','icons/de.png'],['apple-touch-icon','icons/touch.png']]){
+      const image=await p.locator(`head link[rel="${rel}"]`).evaluate(async link=>{
+        const img=new Image();img.src=link.href;await img.decode();return [link.getAttribute('href'),img.src,img.naturalWidth];
+      });
+      assert.deepEqual(image,[`./content/${path}`,`${base}content/${path}`,1]);
+    }
+    await button(p,'Spiel starten').click();await p.getByRole('heading',{name:'Szene A'}).waitFor();
+    await button(p,'Aktivieren').click();await button(p,'Go to B').click();await p.getByRole('heading',{name:'Szene B'}).waitFor();
+    assert.ok(seen.includes(base+'content/assets/plane.svg')&&seen.includes(base+'content/assets/switch.svg'));
+    assert.deepEqual(foreign,[]);
+  }
+});
+test('tab title and html language follow actual activation at startup, direct entry and in-game language changes',async t=>{
+  const serve=await exportSite(t,webFixture()),base=await serve('/lang/'),p=await setup(t,{reducedMotion:'reduce'});
+  const state=()=>p.evaluate(()=>[document.title,document.documentElement.lang]);
+  await p.goto(base+'?lang=en-GB');await p.getByRole('heading',{name:'Title in English'}).waitFor();
+  assert.deepEqual(await state(),['English tab','en']);
+  await button(p,'Start game').click();await button(p,'Game menu').click();await button(p,'Language').click();
+  await p.locator('[data-page=language] [data-id=de]').click();await p.getByRole('heading',{name:'Szene A'}).waitFor();
+  assert.deepEqual(await state(),['Tab <A> & "B"','de']);
+  await p.goto(base+'?chapter=chapter:one&lang=en');await p.getByRole('heading',{name:'Scene A'}).waitFor();
+  assert.deepEqual(await state(),['English tab','en']);
+  await p.goto(base+'?lang=pl');await button(p,'Spiel starten').waitFor();
+  assert.deepEqual(await state(),['Tab <A> & "B"','de']);
+});
+test('a crawler without JavaScript reads default-language text and canonical image URL with escaped values intact',async t=>{
+  const files=webFixture(),publicUrl='https://published.example/library/my-game/';
+  edit(files,'game.json',g=>{delete g.web.share.title;delete g.web.share.description;});
+  edit(files,'locales/de.json',s=>{s['game.title']='A < B & C';s['web.description']=`A "quote" & 'text' <tag>`;});
+  const serve=await exportSite(t,files,{publicUrl}),base=await serve('/staging/'),p=await setup(t,{javaScriptEnabled:false});
+  await p.goto(base+'?lang=en');assert.equal(await p.locator('#game > *').count(),0);
+  assert.equal(await p.title(),'Tab <A> & "B"');assert.equal(await p.locator('html').getAttribute('lang'),'de');
+  assert.equal(await p.locator('link[rel=canonical]').getAttribute('href'),publicUrl);
+  assert.equal(await p.locator('link[rel=icon]').getAttribute('href'),'./content/icons/de.png');
+  const meta=(attr,key)=>p.locator(`head meta[${attr}="${key}"]`).getAttribute('content');
+  for(const [attr,prefix] of [['property','og'],['name','twitter']]){
+    assert.equal(await meta(attr,prefix+':title'),'A < B & C');
+    assert.equal(await meta(attr,prefix+':description'),`A "quote" & 'text' <tag>`);
+    assert.equal(await meta(attr,prefix+':image'),publicUrl+'content/cards/de/pixel.png');
+    assert.equal(await meta(attr,prefix+':image:alt'),'Ein Pixel & sein Hintergrund');
+  }
+  assert.equal(await meta('property','og:url'),publicUrl);assert.equal(await meta('name','twitter:card'),'summary_large_image');
 });
 for(const touch of [false,true])for(const reduced of [false,true])
 test(`title overlay consumes the first ${touch?'tap':'click'} on Start (${reduced?'reduced motion':'animated'})`,async t=>{

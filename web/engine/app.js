@@ -5,7 +5,11 @@ import { diagnostic } from './diagnostics.js';
 const feedback = document.querySelector('#feedback');
 const mount = document.querySelector('#game');
 const query = new URL(location.href).searchParams;
-const engine = createEngine({ presentation: createPresentation(mount, feedback), language:query.get('lang') ?? undefined });
+const presentation=createPresentation(mount,feedback,{onMount(pkg){
+  document.title=pkg.webMetadata.tabTitle;
+  document.documentElement.lang=pkg.language;
+}});
+const engine = createEngine({presentation,language:query.get('lang')??undefined});
 document.addEventListener('visibilitychange',()=>engine.setBackground(document.hidden));
 engine.setBackground(document.hidden);
 try {

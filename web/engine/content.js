@@ -9,6 +9,7 @@ import {checkVariables,validValue} from './variables.js';
 import {checkParams,formatText,textParams} from './text.js';
 import {checkAsset} from './asset-check.js';
 import {checkGui} from './gui-content.js';
+import {webMetadata,webPublication} from './web-metadata.js';
 
 const PATH = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/;
 const kinds = ['game', 'chapter', 'scene', 'profile', 'location', 'event'];
@@ -148,6 +149,7 @@ export async function openPackage(root, options = {}) {
     return assets.get(ref);
   }
   const loaded = new Map();
+  let entryWeb;
   const inventories=new Map();
   function checkCall(call, role, source) {
     contracts.checkCall(call, role, source);
@@ -156,8 +158,12 @@ export async function openPackage(root, options = {}) {
   function links(doc, ref) {
     const link = (target, kind, p) => reference(target, kind, at(ref, p));
     if (doc.kind === 'game' || doc.kind === 'chapter') {
-      if(doc.kind==='game')checkGui(doc,{at:p=>at(ref,p),text,link,image:assetRef});
-      if (doc.title) text(doc.title,at(ref,'/title'));
+      if(doc.kind==='game'){
+        const fields={at:p=>at(ref,p),text,link,image:assetRef};
+        checkGui(doc,fields);
+        const metadata=webMetadata(doc,fields);
+        if(ref===manifest.entryGame)entryWeb=metadata;
+      }else if(doc.title)text(doc.title,at(ref,'/title'));
       if(doc.hud?.fontAsset)assetRef(doc.hud.fontAsset,at(ref,'/hud/fontAsset'),'font');
       for(const [id,item] of Object.entries(doc.sharedItems??{}))link(item,'item',`/sharedItems/${id}`);
       checkVariables(doc.variables,k=>at(ref,`/variables/${k}`));
@@ -518,16 +524,18 @@ export async function openPackage(root, options = {}) {
     return {packageId:manifest.packageId,revision:manifest.revision,chapter:`chapter:${chapter.id}`,
       assets:await collectRequirements(chapter,prepareScene,registry,guiImages)};
   }
-  return { manifest, game, language, base:base.href,contracts,skin,guiImages,definition, entry, prepareScene, resolveAsset, retainMedia, text, lookupText,assetRequirements,
+  return { manifest, game, language, webMetadata:entryWeb,base:base.href,contracts,skin,guiImages,definition, entry, prepareScene, resolveAsset, retainMedia, text, lookupText,assetRequirements,
     gameplaySignature,metrics:()=>({...metrics,cachedDefinitions:loaded.size,cachedAssets:assets.size}),diagnostics: () => structuredClone([...warnings.values()]) };
 }
 
-/** Read-only whole-package preflight; stops at the first blocker. No renderer required. */
-export async function validatePackage(root, options = {}) {
+/** Preflight and collect publication metadata from the same package and language. */
+export async function preflightPackage(root, options = {}) {
   const report = { scope: 'package', profile: options.mode ?? 'production', status: 'pending', diagnostics: [] };
+  let publication;
   try {
     const pkg = await openPackage(root, options);
     report.packageId = pkg.manifest.packageId; report.revision = pkg.manifest.revision;
+    publication=await webPublication(pkg);
     await pkg.gameplaySignature();
     for (const ref of pkg.game.chapters) {
       const { chapter } = await pkg.entry(ref);
@@ -536,5 +544,10 @@ export async function validatePackage(root, options = {}) {
     }
     report.diagnostics.push(...pkg.diagnostics()); report.status = 'passed';
   } catch (error) { report.status = 'failed'; report.diagnostics.push(diagnostic(error)); }
-  return report;
+  return {report,publication:report.status==='passed'?publication:undefined};
+}
+
+/** Read-only whole-package validation; no renderer required. */
+export async function validatePackage(root, options = {}) {
+  return (await preflightPackage(root,options)).report;
 }

@@ -42,6 +42,7 @@ Each [installed schema set](web/contracts/) has a JSON Schema and capability cat
 | `1.6.0` | [State, local saves, language switching and releases](docs/state-and-release.md) |
 | `1.7.0` | [Overlay HUD with stable scene geometry](docs/game-menu.md#keep-the-scene-still-when-buttons-or-messages-appear) |
 | `1.8.0` / `1.9.0` | [Content-owned GUI and modal title drawer](docs/game-menu.md#content-owned-menus); [detailed author guide in German](docs/gui-themes.md) |
+| `1.10.0` | [Browser title, icons, static link previews and the optional public export URL](docs/web-metadata.md) |
 
 ## Verify
 
