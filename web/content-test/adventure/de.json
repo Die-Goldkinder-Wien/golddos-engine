@@ -1,8 +1,0 @@
-{
-  "scene.entrance":"Wartehalle","scene.platform":"Bahnsteig","speaker.guide":"Auskunft",
-  "action.talk":"An der Auskunft fragen","action.cross":"Zum Bahnsteig","action.back":"Zurück zur Halle","action.finish":"Kapitel beenden",
-  "line.hello":"Willkommen an der Station.","line.ask":"Möchten Sie zum Bahnsteig?",
-  "choice.request":"Bitte den Durchgang öffnen.","choice.remind":"Wo ist der offene Durchgang?","choice.leave":"Ich bleibe hier.",
-  "line.granted":"Der Durchgang rechts führt zum Bahnsteig.","line.farewell":"Sie können jederzeit wiederkommen.",
-  "notice.open":"Der Durchgang ist jetzt offen.","engine.next":"Weiter","engine.cancel":"Gespräch abbrechen","engine.completed":"Kapitel abgeschlossen."
-}

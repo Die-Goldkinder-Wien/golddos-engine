@@ -1,13 +1,6 @@
 # Chapters and scene re-entry — schema set 1.4.0
 
-Pin schema set `1.4.0` and API `1.4` for these fields. Previous schema sets, fixture packages and their start/restart behaviour are retained. The [Probeauftrag](../web/content-test/probeauftrag/) is a short German playthrough of Engine PDF §5.1.2; its chapter rules, characters and UI text are package data.
-
-## What to try
-
-1. Accept Jona's waybill, go to the archive, open drawer three and turn on the reading lamp.
-2. Switch to chapter II in the pause menu and back to I. The checkpoint restores the archive, the open drawer, the lamp and the camera. Walk out through the door and back: the drawer stays open but the lamp goes out. Its light reveals an optional old postmark.
-3. Take the blue capsule, return to the counter and sign for it. Inspect the objectives and brass token, or continue to chapter II. Route the capsule to the observatory. A wrong route can be corrected.
-4. Choose a completed chapter and confirm replay. Current-attempt objectives start afresh. The original completion and its reward do not. Reloading the page starts a **new session**. `?chapter=chapter:delivery` starts chapter II independently.
+Pin schema set `1.4.0` and API `1.4` for these fields. The Content Project owns chapter rules, characters and UI text. A direct `?chapter=chapter:<id>` entry starts the specified chapter independently.
 
 ## State and authoring rules
 
@@ -31,6 +24,6 @@ Chapter selection resumes the checkpoint of an unfinished playthrough (including
 
 `inspect` in the existing development preview returns `chapters`, current `progression` (earned and supplied goals, reward labels and replay mode), `entry` (reason, point, visit count), `loading` and a bounded scene `lifecycle` history. Entry failures have structured diagnostics. No new Studio protocol or production bridge is required.
 
-`node tools/asset-list.mjs web/content-test/probeauftrag chapter:collection` emits JSON for art handoff: registry ID/category, scene and source usage, size or frame/state/timing, mandatory status, resolved file/placeholder and optional author-supplied `production.description` / `status`. Tools can also call `pkg.assetRequirements(chapterRef)` on a development package. Generation is explicit, never a full-chapter preload at play time. Asset metadata is optional; when `status` is supplied, production requires `final` for mandatory references. `production.optional:true` is limited to sound or model enhancements; images providing the baseline representation remain mandatory.
+`node tools/asset-list.mjs CONTENT_DIRECTORY [chapter:id]` emits JSON for art handoff: registry ID/category, scene and source usage, size or frame/state/timing, mandatory status, resolved file/placeholder and optional author-supplied `production.description` / `status`. Tools can also call `pkg.assetRequirements(chapterRef)` on a development package. Generation is explicit, never a full-chapter preload at play time. Asset metadata is optional; when `status` is supplied, production requires `final` for mandatory references. `production.optional:true` is limited to enhancements; images providing the baseline representation remain mandatory.
 
-See `tests/chapters.test.js` and `tests/browser-chapters.mjs` for validation locations, separated progress, rollback and retry, scoped restoration, chapter menu, replay and two-tab preview checks.
+See `tests/state.test.js`, `tests/runtime.test.js` and `tests/checkpoints.test.js` for neutral progress, rollback and save checks.

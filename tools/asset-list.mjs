@@ -1,4 +1,4 @@
-// Read-only production handoff: node tools/asset-list.mjs web/content-test/probeauftrag chapter:collection
+// Read-only production handoff: node tools/asset-list.mjs CONTENT_DIRECTORY [chapter:id]
 import {readFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {openPackage} from '../web/engine/content.js';

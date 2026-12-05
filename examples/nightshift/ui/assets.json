@@ -1,5 +1,0 @@
-{
-  "asset:ui-bag":     { "category": "image", "variants": [{ "path": "ui/bag.svg" }] },
-  "asset:ui-ticket":  { "category": "image", "variants": [{ "path": "ui/ticket.svg" }] },
-  "asset:ui-journal": { "category": "image", "variants": [{ "path": "ui/journal.svg" }] }
-}

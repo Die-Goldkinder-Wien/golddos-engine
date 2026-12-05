@@ -1,35 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { compileContracts } from '../web/contracts/validate.js';
 import { validatePackage, openPackage } from '../web/engine/content.js';
 import { createEngine } from '../web/engine/runtime.js';
 import { sceneSuspension } from '../web/engine/suspension.js';
-import { edit, readFixture } from '../tools/fixture-revisions.mjs';
-import { io, root, code } from './helpers.js';
+import { io, root, code, pin, edit, fixture as makeFiles } from './helpers.js';
 
-const contracts=compileContracts(...await Promise.all(['schema','catalogue'].map(async name=>
-  JSON.parse(await readFile(new URL(`../web/contracts/1.2.0/${name}.json`,import.meta.url))))));
-const station=await readFixture(new URL('../web/content-test/adventure/',import.meta.url));
-function fixture() {
-  const files=new Map(station);
-  edit(files,'manifest.json',m=>{m.schemaSet='1.2.0';m.requires.minMinor=2;});
-  return files;
-}
+const contracts=await pin('1.2.0'),fixture=()=>makeFiles('1.2.0');
 const opts=files=>({...io(files),contracts});
 test('stable HUD layout is opt-in in 1.7 and works as a compact override',async()=>{
-  async function pin(version){return compileContracts(...await Promise.all(['schema','catalogue'].map(async name=>
-    JSON.parse(await readFile(new URL(`../web/contracts/${version}/${name}.json`,import.meta.url))))));}
-  const current=await pin('1.7.0'),prior=await pin('1.6.0'),g=JSON.parse(station.get('game.json'));
+  const current=await pin('1.7.0'),prior=await pin('1.6.0'),g=JSON.parse(fixture().get('game.json'));
   current.check('game',g);
-  g.hud.layout={mode:'flow'};g.hud.compactLayout={mode:'overlay',controls:'menu'};
+  g.hud={layout:{mode:'flow'},compactLayout:{mode:'overlay',controls:'menu'}};
   current.check('game',g);assert.throws(()=>prior.check('game',g),code('SCHEMA.INVALID'));
   g.hud.compactLayout.mode='unsupported';assert.throws(()=>current.check('game',g),code('SCHEMA.INVALID'));
 });
 test('HUD config validates declared placements, localised titles and independent small-screen overrides',async()=>{
   const files=fixture();
-  edit(files,'game.json',g=>{g.title='scene.entrance';g.hud.compactLayout={controls:'menu',title:'hidden'};});
-  edit(files,'chapter.json',c=>{c.title='line.hello';});
+  edit(files,'game.json',g=>{g.title='scene.a';g.hud={compactLayout:{controls:'menu',title:'hidden'}};});
+  edit(files,'chapter.json',c=>{c.title='scene.b';});
   assert.equal((await validatePackage(root,opts(files))).status,'passed');
   edit(files,'chapter.json',c=>{c.title='chapter.missing';});
   let d=(await validatePackage(root,opts(files))).diagnostics[0];assert.equal(d.code,'LOCALE.MISSING');assert.equal(d.pointer,'/title');
@@ -46,16 +34,24 @@ test('a scene stays suspended until its last owner releases it; abort wakes only
 });
 test('pausing after a focus starts holds dependent actions and a live choice until resume',async()=>{
   const files=fixture(), focused=Promise.withResolvers(), finishFocus=Promise.withResolvers(), question=Promise.withResolvers();
+  edit(files,'manifest.json',m=>{
+    Object.assign(m.definitions,{'speaker:test':'speaker.json','dialogue:test':'dialogue.json'});
+    Object.assign(m.requires.capabilities,{'core:focus':1,'core:dialogue':1});
+  });
+  edit(files,'locales/en.json',t=>Object.assign(t,{'engine.next':'Next','engine.cancel':'Cancel'}));
+  files.set('speaker.json',JSON.stringify({kind:'speaker',id:'test',name:'scene.a'}));
+  files.set('dialogue.json',JSON.stringify({kind:'dialogue',id:'test',entry:'first',nodes:{first:{speaker:'speaker:test',text:'scene.b'}}}));
+  edit(files,'arm.json',e=>{delete e.effects;e.steps=[{type:'core:focus',params:{target:'switch'}},{type:'core:dialogue',params:{dialogue:'dialogue:test'}}];});
   let respond;
   const e=createEngine({open:(url,options)=>openPackage(url,{...opts(files),...options}),presentation:{async prepare(){return {
     show(){},update(){},dispose(){},focus:()=>{focused.resolve();return finishFocus.promise;},
     dialogue:(line,reply)=>{if(line){respond=reply;question.resolve();}}
   };}}});
-  await e.enter(root);const job=e.interact('desk');await focused.promise;
+  await e.enter(root);const job=e.interact('switch');await focused.promise;
   const release=e.suspend(); finishFocus.resolve();await new Promise(setImmediate);
   assert.equal(e.inspect().dialogue,null);
   assert.equal(e.inspect().events.some(x=>x.type==='camera.focused'),false);
-  await assert.rejects(e.interact('desk'),code('SCENE.SUSPENDED'));
+  await assert.rejects(e.interact('switch'),code('SCENE.SUSPENDED'));
   release();await question.promise;
   const hold=e.suspend();const before=e.inspect();
   assert.equal(respond(null),false);assert.deepEqual(e.inspect().dialogue,before.dialogue);hold();
@@ -68,17 +64,17 @@ test('production main menu prepares no scene before Start; a locked chapter cann
   edit(files,'game.json',g=>{g.chapters.push('chapter:locked');});
   files.set('locked.json',JSON.stringify({...JSON.parse(files.get('chapter.json')),id:'locked',playerAccessible:false,
     profiles:['profile:locked'], entryProfile:'profile:locked'}));
-  files.set('locked-profile.json',JSON.stringify({...JSON.parse(files.get('arrival.json')),id:'locked',chapter:'chapter:locked'}));
+  files.set('locked-profile.json',JSON.stringify({...JSON.parse(files.get('profiles/fresh.json')),id:'locked',chapter:'chapter:locked'}));
   const requests=[];let choose,commands;
   const e=createEngine({open:(url,options)=>openPackage(url,{...io(files,requests),contracts,...options}),presentation:{
     mainMenu(_pkg,fn){choose=fn;},async prepare(){return {show(_s,_i,c){commands=c;},update(){},dispose(){}};}
   }});
   await e.enter(root,{mainMenu:true});
-  assert.equal(e.status().context,null);assert.ok(!requests.includes('entrance.json'));await choose('chapter:passage');
+  assert.equal(e.status().context,null);assert.ok(!requests.includes('scenes/a.json'));await choose('chapter:one');
   const old=commands, resume=e.suspend();
-  assert.throws(()=>choose('chapter:passage'),code('ACTION.STALE'));
+  assert.throws(()=>choose('chapter:one'),code('ACTION.STALE'));
   await assert.rejects(old.select('chapter:locked'),code('ENTRY.DENIED'));assert.equal(e.status().suspended,true);
-  await old.restart();assert.equal(e.status().suspended,false);assert.equal(e.status().context.scene,'scene:entrance');
+  await old.restart();assert.equal(e.status().suspended,false);assert.equal(e.status().context.scene,'scene:a');
   const newLease=e.suspend();resume();assert.equal(e.status().suspended,true);newLease();
   assert.throws(()=>old.suspend(),code('ACTION.STALE'));
 });

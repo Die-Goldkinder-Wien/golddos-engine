@@ -1,9 +1,0 @@
-{"kind":"puzzle","id":"projection","title":"puzzle.title","when":{"type":"core:item","params":{"slot":"slide","owner":"projector","state":"seated"}},
- "incomplete":"note.empty","success":[{"type":"core:achieve","params":{"objective":"projected"}},{"type":"core:feedback","params":{"text":"note.solved"}}],
- "hints":[
-   {"text":"hint.first","when":{"type":"core:flag","params":{"key":"picked","value":false}}},
-   {"text":"hint.find","when":{"type":"core:flag","params":{"key":"picked","value":false}}},
-   {"text":"hint.mount","when":{"type":"core:item","params":{"slot":"film"}}},
-   {"text":"hint.insert","when":{"type":"core:item","params":{"slot":"slide"}}},
-   {"text":"hint.project","when":{"type":"core:item","params":{"slot":"slide","owner":"projector"}}}
- ]}

@@ -2,13 +2,15 @@ import { readFile } from 'node:fs/promises';
 import { compileContracts } from '../web/contracts/validate.js';
 import { openPackage } from '../web/engine/content.js';
 import { createEngine } from '../web/engine/runtime.js';
-import { readFixture } from '../tools/fixture-revisions.mjs';
+import { fixture } from './fixtures/package.js';
+export { fixture, edit } from './fixtures/package.js';
 
-export const contracts = compileContracts(...await Promise.all(['schema','catalogue'].map(async name =>
-  JSON.parse(await readFile(new URL(`../web/contracts/1.0.0/${name}.json`, import.meta.url))))));
-export const root = 'https://test.invalid/nested/content-test/';
-export const loadedFixture = await readFixture();
-export function fixture() { return new Map(loadedFixture); }
+export async function pin(version){
+  return compileContracts(...await Promise.all(['schema','catalogue'].map(async name=>
+    JSON.parse(await readFile(new URL(`../web/contracts/${version}/${name}.json`,import.meta.url))))));
+}
+export const contracts=await pin('1.0.0');
+export const root = 'https://test.invalid/nested/content/';
 export function io(files, requests = []) {
   return { contracts, fetcher: async url => {
     if (!url.href.startsWith(root)) throw new Error('Unapproved origin');

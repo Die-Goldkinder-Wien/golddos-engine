@@ -1,5 +1,0 @@
-{
-  "asset:room": { "category": "image", "variants": [{ "path": "assets/room.svg" }] },
-  "asset:switch": { "category": "image", "variants": [{ "path": "assets/switch.svg" }] },
-  "asset:exit": { "category": "image", "variants": [{ "path": "assets/exit.svg" }] }
-}

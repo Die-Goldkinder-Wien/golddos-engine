@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, runtime, root, code } from './helpers.js';
-import { edit } from '../tools/fixture-revisions.mjs';
+import { fixture, runtime, root, code, edit } from './helpers.js';
 import { createState } from '../web/engine/state.js';
 import { camera, hit, pick } from '../web/engine/spatial.js';
 

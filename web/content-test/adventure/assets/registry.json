@@ -1,6 +1,0 @@
-{
-  "asset:room":{"category":"image","variants":[{"path":"assets/room.svg"}]},
-  "asset:desk":{"category":"image","variants":[{"path":"assets/switch.svg"}]},
-  "asset:gate":{"category":"image","variants":[{"path":"assets/exit.svg"}]},
-  "asset:stripe":{"category":"image","variants":[{"path":"assets/stripe.svg"}]}
-}

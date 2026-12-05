@@ -1,5 +1,0 @@
-{
-  "assetRegistry": "ui/assets.json",
-  "definitions": { "view:shift-journal": "ui/dienstbuch.json" },
-  "requires": { "capabilities": { "core:value": 1, "core:open-view": 1, "core:feedback": 1 } }
-}

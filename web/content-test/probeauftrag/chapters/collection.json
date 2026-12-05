@@ -1,7 +1,0 @@
-{
-  "kind":"chapter","id":"collection","title":"chapter.collection",
-  "scenes":["scene:counter","scene:archive"],"entryScene":"scene:counter",
-  "profiles":["profile:arrival"],"entryProfile":"profile:arrival","flags":{},
-  "objectives":{"slip":{"label":"goal.slip"},"capsule":{"label":"goal.capsule"},"stamp":{"label":"goal.stamp","optional":true}},
-  "completion":{"mode":"explicit","nextChapter":"chapter:delivery","rewards":{"token":"reward.token"}}
-}

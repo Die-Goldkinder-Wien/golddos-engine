@@ -8,7 +8,7 @@ Preview still uses protocol 1. A development host may set `schemaSet` in its tru
 
 ## Authoring model
 
-See the [complete neutral package](../web/content-test/adventure/manifest.json), particularly [`dialogue.json`](../web/content-test/adventure/dialogue.json), [`talk.json`](../web/content-test/adventure/talk.json) and [`cross.json`](../web/content-test/adventure/cross.json).
+The [schema](../web/contracts/1.1.0/schema.json) defines the document shapes; [the catalogue](../web/contracts/1.1.0/catalogue.json) lists actions and their parameter types.
 
 | Definition | Semantics |
 |---|---|
@@ -28,8 +28,6 @@ Validation checks dialogue destinations, unique choice IDs, speaker/asset/text r
 
 ## Verification
 
-On Linux with Node 24, **37/37** headless checks passed (22 existing M0 checks, 15 new M1 checks). **6/6** Playwright scenarios passed in each of Chromium 159, Firefox 159 and WebKit 27.2: 18 browser executions total. Commands are in the [README](../README.md#verify).
-
-Coverage includes declining/granting access, repeat conversations, once markers, explicit completion, cancellation/rollback, invalid references, copy-safe scene replacement, a second-tab preview reset and both M0 and M1 static entry points. Canvas pixel assertions distinguish the two parallax layers and verify the desk is visible when dialogue opens and the gate is visible before requesting the destination. Desktop pointer/keyboard and emulated touch taps ran in all three engines; Chromium also exercised a native emulated swipe. Physical mobile devices were not tested.
+`tests/menu.test.js` checks that focus completion, dialogue replies and cancellation respect suspension. `tests/runtime.test.js` checks once markers, failed transitions and stale callbacks. See the [verification commands](../README.md#verify).
 
 Requirements: Engine `5.1.2.4.2–5.1.2.4.6`, `5.1.3.3.1–5.1.3.3.5`, `5.1.3.3.7–5.1.3.3.8`, `5.1.4.2.3–5.1.4.2.7`, `5.1.1.1`, `5.1.1.4.1`, `5.1.1.5.2–5.1.1.5.4`; Studio `5.4.1.7`, `5.4.4.3–5.4.4.6`.

@@ -1,7 +1,0 @@
-{"kind":"dialogue","id":"astronomer","entry":"hello","entries":[{"when":{"type":"core:visited","params":{"dialogue":"dialogue:astronomer","value":true}},"to":"again"}],
- "nodes":{
-   "hello":{"speaker":"speaker:ida","text":"line.hello","next":"help","mandatory":true},
-   "again":{"speaker":"speaker:ida","text":"line.again","next":"help"},
-   "help":{"speaker":"speaker:ida","text":"line.help","choices":[{"id":"hint","label":"choice.hint","next":"clue"},{"id":"leave","label":"choice.leave"}]},
-   "clue":{"speaker":"speaker:ida","text":"line.clue"}
- }}

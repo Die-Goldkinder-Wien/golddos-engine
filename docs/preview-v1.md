@@ -2,7 +2,7 @@
 
 ## Pair and publish
 
-Studio and preview must share an explicitly configured local development **origin**. Serve `dev/` alongside `web/` on that origin. Provide `dev/config.json` with `allowedOrigins`, `packageId` and `defaultRevision`. Publish each successful save as a complete, immutable runtime snapshot at `dev/published/<revision>/manifest.json` and sibling resources. Retain the running snapshot while any preview uses it. No source directory, Git state or arbitrary URL is accepted in a command. The sample host supplies immutable snapshots in memory; Studio need not adopt its implementation.
+Studio and preview must share an explicitly configured local development **origin**. Serve `dev/` alongside `web/` on that origin. Provide `dev/config.json` with `allowedOrigins`, `packageId`, `schemaSet` and `defaultRevision`. Publish each successful save as a complete, immutable runtime snapshot at `dev/published/<revision>/manifest.json` and sibling resources. Retain the running snapshot while any preview uses it. No source directory, Git state or arbitrary URL is accepted in a command.
 
 Studio generates a new UUID v4 (`crypto.randomUUID()`), opens `dev/#session=<uuid>` in its own tab and connects to `golddos.preview.v1.<uuid>` using `BroadcastChannel`. A new paired preview is idle; direct standalone access without `session` plays the configured default revision without a channel. `hello` can be retried until the independent tab is listening. Reconnect using the original session ID. A changed `instanceId` indicates a new tab lifetime and receipt history. Pair one preview instance per session. Development configuration and controls are absent from the `web/` deployment.
 
@@ -31,7 +31,7 @@ The request schema is [`dev/contracts/preview-v1.json`](../dev/contracts/preview
 | `reset` | Both revision fields. Re-enter the selected chapter and profile from scratch at the profile's initial scene. |
 | `inspect` | `{}`. Detached state (effective flags, supplied prerequisites and earned outcomes), most recent 128 lifecycle/event entries, eligible target IDs, active asset choices and recent diagnostics. |
 
-Newer Engine schema sets add objectives, first-completion records, entry reason/point, target regions/actions, inventory provenance, puzzle hints, scoped values and local resource/scene/frame metrics to inspection. `--nightshift` defaults to the bilingual `nightshift-2` snapshot with the overlay HUD; `nightshift-1` is also available by revision. The development context remains isolated from production IndexedDB slots.
+Newer Engine schema sets add objectives, first-completion records, entry reason/point, target regions/actions, inventory provenance, puzzle hints, scoped values and local resource/scene/frame metrics to inspection. The development context remains isolated from production IndexedDB slots.
 
 Replies contain `type:"response"`, `protocolVersion`, `sessionId`, `instanceId`, `requestId`, `operation`, `outcome:"ok"|"error"`, `requestedRevision`, `runningRevision`, `readiness` and `context`. Successful mutations also include `appliedRevision`. A save or HTTP success is **not** an activation acknowledgement. Update the displayed running revision only from an Engine reply; an old receipt's `appliedRevision` can differ from today's `runningRevision`. Ignore replies from obsolete instances/requests.
 

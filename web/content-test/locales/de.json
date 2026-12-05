@@ -1,5 +1,0 @@
-{
-  "scene.a": "Raum A", "scene.b": "Raum B", "switch.label": "Schalter betätigen",
-  "exit.label": "Nach Raum B", "return.label": "Zurück zu Raum A", "finish.label": "Kapitel abschließen",
-  "engine.completed": "Kapitel abgeschlossen."
-}

@@ -1,2 +1,0 @@
-{"kind":"entity","id":"log","category":"object","template":{"asset":"asset:log","label":"action.log","width":75,"height":53,
- "action":{"type":"core:open-view","params":{"view":"view:notes"}},"verbs":{"margin":{"label":"verb.margin","action":{"type":"core:feedback","params":{"text":"note.margin"}}}}}}

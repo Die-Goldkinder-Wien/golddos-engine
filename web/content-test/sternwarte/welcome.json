@@ -1,1 +1,0 @@
-{"kind":"event","id":"welcome","once":true,"steps":[{"type":"core:feedback","params":{"text":"note.welcome"}}]}

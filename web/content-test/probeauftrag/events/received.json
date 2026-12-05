@@ -1,1 +1,0 @@
-{"kind":"event","id":"received","once":true,"steps":[{"type":"core:feedback","params":{"text":"note.received"}}]}

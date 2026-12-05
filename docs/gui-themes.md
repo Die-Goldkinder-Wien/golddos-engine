@@ -2,7 +2,7 @@
 
 **Farben, Positionen, Abstände und Animationen** gehören in eine CSS-Datei deines Spiels. **Welche Buttons es gibt und was sie tun**, steht in der Game-Definition. Für beides brauchst du weder Engine-JavaScript noch Änderungen an `web/engine/style.css`.
 
-Die **Nachtschicht** ist das lauffähige Beispiel: [Game-Definition](../examples/nightshift/game.json) · [Stylesheet](../examples/nightshift/ui/theme.css) · [Icons und Beschriftungen](../examples/nightshift/ui/). Am Titel öffnet der Hamburger **Spielmenü** einen Drawer mit Spielständen und Kapitelwahl. In der Szene öffnet die linke Lasche das Schichtpult mit **Dienstbuch** und **Rucksack**.
+Die folgenden Ausschnitte gehören in dein eigenes Content-Projekt. Sie zeigen eine Menülasche, einen Rucksack-Direktzugriff, einen eigenen Button und einen Drawer auf dem Titelbildschirm.
 
 ## 1. Das Stylesheet anmelden
 
@@ -50,18 +50,18 @@ Dieser vollständige `hud`-Wert baut eine linke Menülasche, einen Rucksack-Dire
 }
 ```
 
-In der **deutschen Sprachtabelle** ergänzen: `"ui.bag": "Rucksack"`, `"ui.drawer": "Schichtpult"`, `"ui.settings": "Einstellungen"`; entsprechend für jede weitere Pflichtsprache. In der **Asset-Registry** den Eintrag `"asset:ui-bag": {"category":"image","variants":[{"path":"ui/bag.svg"}]}` ergänzen und das Bild dort ablegen. Für einen reinen Textbutton `icon` weglassen. In der Nachtschicht ist [ui/assets.json](../examples/nightshift/ui/assets.json) die Registry für GUI-Bilder.
+In der **deutschen Sprachtabelle** ergänzen: `"ui.bag": "Rucksack"`, `"ui.drawer": "Spielmenü"`, `"ui.settings": "Einstellungen"`; entsprechend für jede weitere Pflichtsprache. In der **Asset-Registry** den Eintrag `"asset:ui-bag": {"category":"image","variants":[{"path":"ui/bag.svg"}]}` ergänzen und dein Bild dort ablegen. Für einen reinen Textbutton `icon` weglassen.
 
-**Ein eigener Spielbefehl:** In der Nachtschicht öffnet `dienstbuch` die registrierte Ansicht `view:shift-journal`. So ergänzt du einen selbst benannten Button unter `hud.buttons`:
+**Ein eigener Spielbefehl:** So öffnet ein selbst benannter Button unter `hud.buttons` eine Ansicht aus deinem Content-Projekt:
 
 ```json
-"dienstbuch": {
+"notizen": {
   "label": "ui.journal",
-  "action": { "type": "core:open-view", "params": { "view": "view:shift-journal" } }
+  "action": { "type": "core:open-view", "params": { "view": "view:journal" } }
 }
 ```
 
-Trage `"dienstbuch"` an der gewünschten Stelle in `menu.pages.pause.buttons` oder `shortcuts` ein. Registriere `core:open-view` mit Version `1` in `manifest.requires.capabilities`, die Ansicht in `manifest.definitions` und `ui.journal` in den Sprachtabellen. Für eine Folge von Spielschritten verweist `action` mit `core:run-event` auf dein Event. Die Nachtschicht führt [die Ansicht](../examples/nightshift/ui/dienstbuch.json) und [ihre Registrierung](../examples/nightshift/ui/package-part.json) beim Beispielbau mit den fünf Kapiteln zusammen. In einem normalen Content-Projekt reicht das vorhandene Manifest.
+Trage `"notizen"` an der gewünschten Stelle in `menu.pages.pause.buttons` oder `shortcuts` ein. Registriere `core:open-view` mit Version `1` in `manifest.requires.capabilities`, die Ansicht `view:journal` in `manifest.definitions` und `ui.journal` in den Sprachtabellen. Für eine Folge von Spielschritten verweist `action` mit `core:run-event` auf dein Event.
 
 ### Was steuert welches Feld?
 
@@ -72,13 +72,13 @@ Trage `"dienstbuch"` an der gewünschten Stelle in `menu.pages.pause.buttons` od
 | `shortcuts` | IDs in der Szene, in DOM- und Tab-Reihenfolge. Ein `menu`-Shortcut öffnet das Pausenmenü, `inventory` direkt das Inventar. `start` und `resume` gehören auf Menüseiten. |
 | `menu.pages` | `home` ersetzt die Titelseite, `pause` die Pausenseite. Für jede fehlende Hauptseite greift die bisherige Konfiguration (`menu.items` bzw. Standardliste). In einer eigenen Hauptseite müssen `start` bzw. `resume` ohne Bedingung erreichbar sein. |
 | `page`, `buttons` einer Seite | `page` verweist auf eine eigene Unterseite. Ihr `buttons`-Array bestimmt Reihenfolge und Inhalt. Normale Unterseiten erhalten **Zurück**. Ab 1.9 kann eine Unterseite mit `presentation: "overlay"` über der Titelkarte geöffnet werden (siehe unten). Keine Zyklen; eigene Seiten-IDs dürfen keine eingebauten Seiten ersetzen. |
-| `chapter`, `scene` | Optionaler Geltungsbereich eines Buttons, z. B. `"chapter":"chapter:sky-observatory","scene":"scene:sky-lab"`. `scene` erfordert `chapter`. Szenenlokale Aktionen auf ihren tatsächlichen Geltungsbereich beschränken. |
+| `chapter`, `scene` | Optionaler Geltungsbereich eines Buttons, z. B. `"chapter":"chapter:one","scene":"scene:a"`. `scene` erfordert `chapter`. Szenenlokale Aktionen auf ihren tatsächlichen Geltungsbereich beschränken. |
 | `visibleWhen`, `enabledWhen` | Ist die Bedingung `visibleWhen` nicht erfüllt, fehlt der Button. Ist nur `enabledWhen` nicht erfüllt, bleibt er sichtbar und gesperrt. Beide Felder erwarten Engine-Bedingungen der Form `{ "type": …, "params": … }`. |
 | `components` | `title`, `actions`, `status`, `menu-toggle`, `shortcuts`, `completion` akzeptieren `visible: false` und/oder `visibleWhen`. Die normale Menütaste bleibt als Rückweg sichtbar, wenn kein verfügbarer `menu`-Shortcut sie ersetzt. Eine ausgeblendete Aktionsleiste lässt sich über den Befehl `actions` erreichen. |
 
 Die Menübefehle sind `menu`, `start`, `resume`, `chapters`, `restart`, `fullscreen`, `objectives`, `inventory`, `hints`, `saves`, `audio`, `language`, `actions` und `verbs`. Die Engine bietet nur passende Befehle an: etwa `language` in einer mehrsprachigen Szene, `hints` bei verfügbaren Hinweisen, `fullscreen` bei Browserunterstützung und `saves` bei konfigurierten Produktions-Spielständen. Auf dem Titel gibt es noch keinen Szenenzustand für Spielaktionen oder Bedingungen.
 
-Beispiel für eine Reaktion auf ein Spielereignis: `marke` in der Nachtschicht hat `visibleWhen: {"type":"core:value","params":{"scope":"global","key":"entries","op":"gte","value":1}}`. Erst nach dem ersten Diensteintrag erscheint **Dienstmarke zeigen**. Bedingungen, Variablen und Aktionen werden wie bei Szeneninteraktionen geprüft. CSS verändert keinen Spielstand und schaltet keine gesperrte Aktion frei.
+Beispiel für eine Reaktion auf ein Spielereignis: `visibleWhen: {"type":"core:value","params":{"scope":"global","key":"entries","op":"gte","value":1}}`. Der Button erscheint, sobald die registrierte globale Variable `entries` mindestens `1` ist. Bedingungen, Variablen und Aktionen werden wie bei Szeneninteraktionen geprüft. CSS verändert keinen Spielstand und schaltet keine gesperrte Aktion frei.
 
 ## 3. Das Menü links über die Szene schieben
 
@@ -184,7 +184,7 @@ node tools/verify-release.mjs /tmp/mein-spiel-ui-v1
 python3 -m http.server 8000 --bind 127.0.0.1 --directory /tmp/mein-spiel-ui-v1
 ```
 
-Öffne `http://127.0.0.1:8000/`. Für die mitgelieferte Nachtschicht beim Bauen `web/content` durch `--nightshift` ersetzen. Der Export enthält das angemeldete CSS, seine registrierten Ressourcen und die Prüfergebnisse beider Sprachen, sofern beide deklariert sind. Ändere zum Weiterarbeiten die **Quelldateien im Content-Projekt** und baue in einen neuen Ordner.
+Öffne `http://127.0.0.1:8000/`. Der Export enthält das angemeldete CSS, seine registrierten Ressourcen und die Prüfergebnisse der deklarierten Sprachen. Ändere zum Weiterarbeiten die **Quelldateien im Content-Projekt** und baue in einen neuen Ordner.
 
 | Symptom | Als Erstes prüfen |
 |---|---|

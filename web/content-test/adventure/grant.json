@@ -1,1 +1,0 @@
-{"kind":"event","id":"grant","once":true,"steps":[{"type":"core:set-flag","params":{"key":"admitted","value":true}}]}

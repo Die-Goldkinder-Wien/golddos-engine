@@ -1,4 +1,0 @@
-{
-  "kind": "event", "id": "arm", "once": true,
-  "effects": [{ "type": "core:set-flag", "params": { "key": "armed", "value": true } }]
-}

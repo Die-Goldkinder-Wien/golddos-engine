@@ -2,7 +2,7 @@
 
 **Ab Schema 1.8:** [Menü, HUD und Dialoge im Content-Projekt gestalten](gui-themes.md) – mit Selector-Referenz, eigener Lasche, Buttons, Untermenüs und einem links einfahrenden Menü.
 
-The runtime and both reference pages start at a localised main menu. Start uses `game.entryChapter`; chapter selection uses the package's registered chapters and enforces `playerAccessible`. An explicit `?chapter=chapter:…` still uses direct entry. Studio preview retains its direct scene/profile entry, with the same renderer, pause menu and viewport as production.
+The runtime starts at a localised main menu. Start uses `game.entryChapter`; chapter selection uses the package's registered chapters and enforces `playerAccessible`. An explicit `?chapter=chapter:…` still uses direct entry. Studio preview retains its direct scene/profile entry, with the same renderer, pause menu and viewport as production.
 
 ## Content contract
 
@@ -37,7 +37,26 @@ With schema set `1.7.0` and API `1.7`, set this in the **game definition**:
 
 In `overlay` the scene fills the game viewport. The header, actions, status, graphics notice and chapter-completion controls sit on top. Appearing, disappearing or wrapping HUD rows do not rescale the scene or shift its hotspots. The uncovered area still accepts taps and drags. A bottom action strip stays at the bottom, with messages above it. `compactLayout` inherits the mode unless it overrides it; the placement settings and `controls: "menu"` remain available in either mode.
 
-The default `flow` mode (also used by earlier packages) reserves space for the HUD. The combined Night Shift demo opts into `overlay` once for all five chapters.
+The default `flow` mode (also used by earlier packages) reserves space for the HUD.
+
+## Content-owned menus
+
+From `1.8.0`, `game.hud.stylesheet` points to one package-relative CSS file. `hud.buttons` defines localised buttons and actions; `hud.menu.pages` lists the buttons on each page in order. With `1.9.0`, a custom submenu can declare `"presentation":"overlay"`:
+
+```json
+{
+  "buttons": {
+    "start": {"command":"start"},
+    "open": {"page":"options","label":"menu.options"}
+  },
+  "menu":{"pages":{
+    "home":{"buttons":["start","open"]},
+    "options":{"presentation":"overlay","title":"menu.options","buttons":[]}
+  }}
+}
+```
+
+Place this under `hud` and add `menu.options` to the content language tables. The drawer uses `[data-ui="menu"]`, `data-state` and `::backdrop`; the title stays mounted. Close, Escape or a backdrop click returns focus to the launcher. Ordinary submenus still navigate in place.
 
 ## Behaviour and verification
 
@@ -47,7 +66,7 @@ The pause menu holds a scene-scoped suspension lease. Scene clicks, dialogue rep
 
 | PDF requirement | Verification |
 |---|---|
-| `5.1.1.1` Configurable HUD and menus | `tests/menu.test.js` validates configuration, chapter access and release compatibility; `tests/browser-adventure.mjs` exercises titles, compact layout, actions and restart. |
+| `5.1.1.1` Configurable HUD and menus | `tests/menu.test.js`, `tests/gui-theme.test.js` and `tests/browser.mjs` exercise configuration, chapter access, modal navigation and release compatibility. |
 | `5.1.1.2`, `5.1.1.3` Static runtime, localised UI | Production/fixture subdirectory, local menu resources, language fallback and localisation overrides. |
-| `5.1.1.5.2–5.1.1.5.5` Adaptive viewport and input | Actual canvas dimensions, parallax, hit tests after pan, focus before events and a portrait/landscape change during dialogue. |
+| `5.1.1.5.2–5.1.1.5.5` Adaptive viewport and input | Actual canvas dimensions, desktop and touch input, hit tests after pan and focus before events. |
 | `5.1.2.3.5`, `5.1.4.4.1` Suspension and chapter navigation | Nested suspension, blocked/stale operations, return to a live choice, fresh restart and gated chapter selection. |

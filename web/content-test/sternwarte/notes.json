@@ -1,4 +1,0 @@
-{"kind":"view","id":"notes","title":"view.notes","entry":"index","restore":"last","pages":{
-  "index":{"text":"notes.index","controls":[{"id":"read","label":"notes.read","next":"plate"}]},
-  "plate":{"text":"notes.plate","controls":[{"id":"index","label":"notes.back","next":"index"},{"id":"close","label":"notes.close"}]}
-}}

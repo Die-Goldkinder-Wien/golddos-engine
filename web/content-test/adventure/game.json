@@ -1,4 +1,0 @@
-{
-  "kind":"game","id":"station","chapters":["chapter:passage"],"entryChapter":"chapter:passage",
-  "hud":{"controls":"above","dialogue":"below","font":"system-ui","surface":"#26354a","text":"#f2f4fa","accent":"#ffd070"}
-}

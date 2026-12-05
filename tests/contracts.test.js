@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openPackage, validatePackage, packageURL } from '../web/engine/content.js';
-import { root, io, fixture, code } from './helpers.js';
-import { edit } from '../tools/fixture-revisions.mjs';
+import { root, io, fixture, code, edit, pin } from './helpers.js';
+import {schemaSets} from '../web/contracts/validate.js';
 
 test('release profile passes the unmodified fixture including its cyclic gameplay links', async () => {
   const report = await validatePackage(root, io(fixture()));
@@ -45,11 +45,16 @@ test('only package-relative file paths are accepted; requests refuse redirects',
 });
 test('duplicate JSON keys are rejected before normalisation, including escaped spellings', async () => {
   const files = fixture();
-  files.set('manifest.json',String(files.get('manifest.json')).replace('"game:demo": "game.json"', '"game:demo":"other.json","game:\\u0064emo":"game.json"'));
+  files.set('manifest.json','{"rev\\u0069sion":"duplicate",'+String(files.get('manifest.json')).slice(1));
   const report = await validatePackage(root,io(files));
   assert.equal(report.diagnostics[0].code,'JSON.DUPLICATE_KEY');
-  const clean = fixture(); edit(clean,'locales/de.json',t=>{t['scene.a']='Text { ["switch.label": "\\\\"] }';});
+  const clean = fixture(); edit(clean,'locales/en.json',t=>{t['scene.a']='Text { ["button.switch": "\\\\"] }';});
   assert.equal((await validatePackage(root,io(clean))).status,'passed');
+});
+for(const version of schemaSets)test(`installed contract ${version} can stage its declared entry`,async()=>{
+  const pkg=await openPackage(root,{...io(fixture(version)),contracts:await pin(version)});
+  const {chapter}=await pkg.entry();
+  assert.equal((await pkg.prepareScene(chapter,chapter.entryScene)).scene.id,'a');
 });
 test('known unfinished resource is a development placeholder and a production blocker', async () => {
   const files = fixture(); files.delete('assets/switch.svg');

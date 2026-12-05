@@ -4,7 +4,7 @@ The Engine owns schema set `1.0.0`, Engine API `1.0`, the capability catalogue a
 
 ## What to load
 
-`openPackage(root, { mode, language, expectedRevision })` in `web/engine/content.js` opens an HTTP directory URL ending in `/`. `manifest.json` identifies the package, its version, immutable revision, exact schema set, required API major/minimum minor and exact capability versions. It supplies `entryGame`, `definitions`, `assetRegistry` and `locales`; see [the executable fixture manifest](../web/content-test/manifest.json). Schema `$id`s identify local resources; they are never fetched online.
+`openPackage(root, { mode, language, expectedRevision })` in `web/engine/content.js` opens an HTTP directory URL ending in `/`. `manifest.json` identifies the package, its version, immutable revision, exact schema set, required API major/minimum minor and exact capability versions. It supplies `entryGame`, `definitions`, `assetRegistry` and `locales`; see [the schema](../web/contracts/1.0.0/schema.json) and [the synthetic package builder used by the tests](../tests/fixtures/package.js). Schema `$id`s identify local resources; they are never fetched online.
 
 Structural validation selects `schema.json#/$defs/<kind>`; typed capability parameters use the descriptor's `parameters.$ref`. A definition ID is unique within `(packageId, kind)`; links use `kind:lowercase-slug`. Instance IDs are local to the scene and do not depend on filenames or labels. Duplicate JSON map keys, unknown fields, wrong kinds, undeclared capabilities, unresolved references, disallowed paths and unsupported versions are rejected.
 
@@ -29,6 +29,6 @@ Locations use reference-art units, top-left origin, +X right, +Y down. Instances
 | Exit, return, exit | `scene.exited(scene:a)` precedes `scene.active(scene:b)`. Returning preserves state; visiting B never completes the chapter on its own. |
 | Finish twice | One `chapter.completed(chapter:one)`; no second completion write. |
 | `profile:at-b` | Effective `armed=true`; earned flags/once records empty, completion false, no fabricated switch event. |
-| R2, R3, R4 | Label-only R2 preserves state. Invalid active location in R3 yields `REF.MISSING` at `/location`, R2 still playable. Changed event semantics in R4 require an explicit reset. |
+| Preview revisions | A label-only refresh preserves state. An invalid active location yields `REF.MISSING`, leaving the prior revision playable. Changed event semantics require an explicit reset. |
 
 `tests/contracts.test.js`, `tests/runtime.test.js`, `tests/preview.test.js` and `tests/browser.mjs` map these probes to Engine `5.1.2.2–5.1.2.4`, `5.1.3.1`, `5.1.4.1.6`, `5.1.4.2.3–5.1.4.2.6`, `5.1.5.2.4–5.1.5.2.6`, `5.1.5.5.3–5.1.5.5.4`, `5.1.6.5.4–5.1.6.5.7` and SDK `5.4.1.7–5.4.1.8`, `5.4.4.5–5.4.4.6`, `5.4.4.13`.

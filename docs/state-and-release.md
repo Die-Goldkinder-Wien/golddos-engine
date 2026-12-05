@@ -1,18 +1,16 @@
 # State, localisation and release assembly — schema set 1.6.0
 
-The [Night Shift source](../examples/nightshift/) composes five neutral Engine chapters into one game. The authoring-only [composer](../tools/nightshift.mjs) namespaces references and source text, connects the chapter outcomes and emits one ordinary package. The commercial Content Project is still an independent checkout.
-
-The current export, `nightshift-4`, uses [the 1.9 title drawer](gui-themes.md#seitenmenü-über-dem-titelbildschirm) and accepts tested saves from `nightshift-1`, `nightshift-2` and `nightshift-3`. Passing one of those revisions to `nightshift(revision)` in the composer reproduces its original content.
+The Content Project owns the game definitions, media and translations. The Engine preflights and packages the declared resources.
 
 ## Play or deploy
 
 ```sh
-node tools/release.mjs --nightshift /tmp/gold-nightshift-v1
-node tools/verify-release.mjs /tmp/gold-nightshift-v1
-python3 -m http.server 8000 --bind 127.0.0.1 --directory /tmp/gold-nightshift-v1
+node tools/release.mjs web/content /tmp/gold-site-v1
+node tools/verify-release.mjs /tmp/gold-site-v1
+python3 -m http.server 8000 --bind 127.0.0.1 --directory /tmp/gold-site-v1
 ```
 
-Open `/`; `?lang=en` starts in English and `?chapter=chapter:sky-observatory` enters the last chapter independently. For a Content Project use `node tools/release.mjs web/content NEW_DIRECTORY`. Node is only required to **assemble** or verify a release. The resulting directory needs a static HTTP server. Its layout is `index.html`, `engine/`, `contracts/`, `vendor/`, `content/` and `release.json`. Use **Start game** on the title card or **Game menu → Saved games** to load a slot.
+Open `/`; `?lang=en` selects English if declared and `?chapter=chapter:<id>` enters a registered chapter directly. Node is only required to assemble or verify a release. The output needs a static HTTP server. Its layout is `index.html`, `engine/`, `contracts/`, `vendor/`, `content/` and `release.json`.
 
 Assembly preflights every declared language, checks vendor SHA-256 and copies registered content, declared plain-text licence notices and the matching installed contract. It does not recursively copy the Content checkout. Font, image, model and audio variants in 1.6 pass format/header checks; mandatory missing files or budget violations block assembly. Browser decode and gameplay tests complement these structural checks. `release.json` identifies the package, exact runtime file hashes, schema/API, language reports and source Git revision where available. Hashes describe the bytes actually exported, including a working-tree build. They detect changes relative to the inventory; they are not a digital signature.
 
@@ -27,14 +25,14 @@ Publish a verified **new** directory as a unit. Retain the previous directory fo
 - `createEngine({storage})` can accept another adapter: `read(key) → {version,record|null}` and atomic `compare(key,expected,record|null) → {version,record|null}`. Empty keys have version zero. Wrap serialisable failures in `EngineError`. No store access is necessary for headless gameplay.
 - Save format `1` contains package/revision/schema identity, current chapter, global state, first-completion records and chapter attempts. Attempts record profile ID, scene, visits, camera/walker position, scene locals, earned vs supplied item quantities, objectives, flags, event/dialogue marks and retained view pages. It never contains DOM nodes, media, free-form player text or running transactions. Snapshots can be made from an idle scene including its pause menu.
 - Restore validates all attempts into detached state, then stages and attaches the destination. It reuses original definitions instead of copying assets or executing gameplay to reconstruct state. No entry hook or reward is replayed on load. The first format has no legacy migrations. Unsupported revisions/formats, invalid references, inconsistent rewards, excess quantities and corrupt records are rejected while the current game and saved bytes remain intact. Manual overwrite, loading over a running game and deletion have explicit menu actions.
-- From schema set `1.7.0`, a presentation-only update may explicitly declare a tested, state-compatible source under `game.saves.acceptFrom`, e.g. `[{"schemaSet":"1.6.0","revision":"nightshift-1"}]` for `nightshift-2`. Only that exact source pair is allowed alongside the current release. Format, package ID and full state validation still apply; loading does not rewrite the saved slot.
+- From schema set `1.7.0`, a presentation-only update may explicitly declare a tested, state-compatible source under `game.saves.acceptFrom`, e.g. `[{"schemaSet":"1.6.0","revision":"r1"}]`. Only the declared source pairs are allowed alongside the current release. Format, package ID and full state validation still apply; loading does not rewrite the saved slot.
 
 ## Assets and language
 
 - `manifest.locales.required` identifies fully translated production languages. Declared regional languages resolve exactly, then by base language, then by default. Per-key fallback in an optional language is inspectable. `core:feedback.params.args` maps a placeholder name to a scoped variable. A message may be plain text with `{name}`, or `{count:"n",one:"…",other:"…"}` with optional other CLDR categories. The Engine validates placeholders across translations, uses `Intl.PluralRules` and `Intl.NumberFormat`, and inserts **text**, never HTML. A named argument can specify `format:"date"|"time"|"datetime"` for UTC epoch milliseconds.
 - The pause menu's language selector stages the new language resources. From a dialogue, the same node, options and pending transaction remain active. At other safe checkpoints camera, items, chapter and objectives are preserved. No sentence timing depends on translation length.
-- `hud.fontAsset` references a registered `font` (WOFF/WOFF2/TTF/OTF) with normal HUD font fallback. The campaign bundles the unmodified Lato Regular WOFF2 from Debian's `sphinx-rtd-theme-common`; its OFL notice is included in source and release. Primary images remain mandatory. Optional audio/model/font enhancements can specify `production.optional`. PNG, JPEG, WebP, SVG, GIF, MP3, Ogg, WAV and embedded GLB 2.0 are the supported media profiles. External glTF sidecars and arbitrary executable content are outside the format.
+- `hud.fontAsset` references a registered `font` (WOFF/WOFF2/TTF/OTF) with normal HUD font fallback. Include the font's required notices in your Content Project. Primary images remain mandatory. Optional audio/model/font enhancements can specify `production.optional`. PNG, JPEG, WebP, SVG, GIF, MP3, Ogg, WAV and embedded GLB 2.0 are the supported media profiles. External glTF sidecars and arbitrary executable content are outside the format.
 - `budgets:{assetBytes?,sceneBytes?,objects?}` limits declared content. `hud.quality:{ambient?,particles?,maxPixelRatio?}` can limit decorative work. Gameplay cues and timing remain independent. Finite animation frames can emit `marker` events. `event.presentationControl` may allow named immediate observation targets to remain interactive and `skip:true` shortens decorative cues/delays while retaining focus, dialogue and required state outcomes.
 - View controls may define `area:[x,y,w,h]` in the normalised inspection viewport; a tap and the labelled button perform the same action. `page.input` provides a labelled local text field, submit label, explicit localised answer/page mapping and a retry page. Input is bounded, matched as normalised text and discarded after routing. No expression language, network form action or saved free-form text is involved.
 
-Preview the assembled content with `node tools/serve-fixture.mjs 8000 --nightshift`. Existing protocol 1 `inspect` includes loading and frame metrics; it does not expose a production write or filesystem channel.
+For Studio integration, see [preview protocol 1](preview-v1.md). `inspect` includes loading and frame metrics; it does not expose a production write or filesystem channel.

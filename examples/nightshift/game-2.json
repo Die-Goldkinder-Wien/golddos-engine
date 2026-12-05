@@ -1,9 +1,0 @@
-{
-  "kind":"game","id":"nightshift","title":"shift.title",
-  "entryChapter":"chapter:station-passage","chapters":["chapter:station-passage","chapter:shop-light","chapter:post-collection","chapter:post-delivery","chapter:sky-observatory"],
-  "variables":{"entries":{"initial":0,"min":0,"max":1000}},
-  "sharedItems":{"badge":"item:duty-badge"},
-  "saves":{"manual":true,"auto":"auto","slots":{"auto":"slot.auto","a":"slot.a","b":"slot.b"},
-    "acceptFrom":[{"schemaSet":"1.6.0","revision":"nightshift-1"}]},
-  "hud":{"layout":{"mode":"overlay"},"surface":"#19323c","text":"#fff2d6","accent":"#ffcb71","menu":{"items":["inventory","hints","objectives","chapters","restart","fullscreen"]}}
-}

@@ -1,4 +1,0 @@
-{"kind":"event","id":"at-shelf","once":false,"steps":[
-  {"type":"core:feedback","params":{"text":"note.archive"}},
-  {"type":"core:feedback","params":{"text":"note.open"},"when":{"type":"core:local","params":{"key":"drawer-open","value":true}}}
-]}

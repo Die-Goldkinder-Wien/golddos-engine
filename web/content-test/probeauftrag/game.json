@@ -1,4 +1,0 @@
-{
-  "kind":"game","id":"post","title":"game.title","chapters":["chapter:collection","chapter:delivery"],"entryChapter":"chapter:collection",
-  "hud":{"font":"system-ui","surface":"#19323c","text":"#fff2d6","accent":"#ffcb71","menu":{"items":["objectives","chapters","restart","fullscreen"]}}
-}

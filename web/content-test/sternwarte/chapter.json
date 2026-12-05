@@ -1,8 +1,0 @@
-{
-  "kind":"chapter","id":"observatory","title":"chapter.sky","scenes":["scene:dome","scene:lab"],"entryScene":"scene:dome",
-  "profiles":["profile:night"],"entryProfile":"profile:night","flags":{"picked":false},"puzzles":["puzzle:projection"],
-  "inventory":{"player":"bag","owners":{"bag":{"capacity":4},"projector":{"capacity":1}},
-    "slots":{"frame":"item:frame","film":"item:film","slide":"item:slide"},
-    "recipes":[{"a":"film","b":"frame","label":"verb.mount","action":{"type":"core:run-event","params":{"event":"event:mount"}}}]},
-  "objectives":{"projected":{"label":"goal.project"}},"completion":{"mode":"automatic","rewards":{"print":"reward.print"}}
-}

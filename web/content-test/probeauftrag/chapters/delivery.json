@@ -1,6 +1,0 @@
-{
-  "kind":"chapter","id":"delivery","title":"chapter.delivery","scenes":["scene:dispatch"],"entryScene":"scene:dispatch",
-  "profiles":["profile:evening"],"entryProfile":"profile:evening","flags":{"routed":false},
-  "objectives":{"waybill":{"label":"goal.waybill","optional":true},"sent":{"label":"goal.sent"}},
-  "completion":{"mode":"automatic","when":{"type":"core:flag","params":{"key":"routed","value":true}},"rewards":{"reply":"reward.reply"}}
-}

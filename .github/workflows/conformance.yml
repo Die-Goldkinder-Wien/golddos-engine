@@ -18,7 +18,7 @@ jobs:
           node-version: '24'
       - run: sha256sum -c SHA256SUMS
         working-directory: web/vendor
-      - run: node --test tests/*.test.js
+      - run: npm test
       - run: npm ci --ignore-scripts
       - run: npx --no-install playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser

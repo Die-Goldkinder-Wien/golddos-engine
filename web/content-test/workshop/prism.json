@@ -1,5 +1,0 @@
-{"kind":"view","id":"prism","title":"view.title","entry":"front","pages":{
-  "front":{"text":"view.front","image":"asset:front","model":{"asset":"asset:prism","yaw":16,"pitch":12},
-    "controls":[{"id":"reverse","label":"view.reverse","next":"back"}]},
-  "back":{"text":"view.back","image":"asset:back","controls":[{"id":"note","label":"view.note","steps":[{"type":"core:set-flag","params":{"key":"marked","value":true}}]},{"id":"return","label":"view.return","next":"front"}]}
-}}

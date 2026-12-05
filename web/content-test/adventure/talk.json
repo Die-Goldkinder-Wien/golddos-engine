@@ -1,6 +1,0 @@
-{
-  "kind":"event","id":"talk","once":false,"steps":[
-    {"type":"core:focus","params":{"target":"desk"}},
-    {"type":"core:dialogue","params":{"dialogue":"dialogue:passage"}}
-  ]
-}

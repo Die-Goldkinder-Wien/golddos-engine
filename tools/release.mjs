@@ -82,7 +82,7 @@ export async function buildRelease(source,destination){
   }catch(error){await rm(stage,{recursive:true,force:true});throw error;}
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
-  const [src,out]=process.argv.slice(2);if(!src||!out)throw Error('Usage: node tools/release.mjs CONTENT_DIRECTORY|--nightshift NEW_OUTPUT_DIRECTORY');
-  const input=src==='--nightshift'?await (await import('./nightshift.mjs')).nightshift():src;
-  console.log(await buildRelease(input,out));
+  const [src,out,...extra]=process.argv.slice(2);
+  if(!src||src.startsWith('-')||!out||extra.length)throw Error('Usage: node tools/release.mjs CONTENT_DIRECTORY NEW_OUTPUT_DIRECTORY');
+  console.log(await buildRelease(src,out));
 }
