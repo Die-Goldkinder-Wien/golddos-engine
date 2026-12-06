@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1188" height="302" viewBox="0 0 1188 302" role="img" aria-labelledby="logo-title logo-description">
+  <title id="logo-title">GoldDOS</title>
+  <desc id="logo-description">GoldDOS — Dialogues, Objects &amp; Scenes. A gold and charcoal geometric wordmark with a DOS-inspired scene window, perspective room, gold cube, and command prompt.</desc>
+  <defs>
+    <clipPath id="scene-room-clip"><rect x="36" y="88" width="248" height="116"/></clipPath>
+    <path id="subtitle-0026" d="M24 369Q24 496 104.5 604.0Q185 712 326 779Q255 921 255 1046Q255 1194 348.5 1275.5Q442 1357 616 1357Q769 1357 861.0 1280.0Q953 1203 953 1073Q953 971 873.0 884.0Q793 797 588 702Q683 536 802 400Q877 549 910 724L1114 697Q1072 460 959 262Q1044 189 1128 189Q1185 189 1221 206V10Q1183 -11 1126 -11Q966 -11 826 104Q662 -19 467 -19Q255 -19 139.5 81.5Q24 182 24 369ZM671 239Q512 415 409 599Q341 559 304.0 501.0Q267 443 267 373Q267 275 322.0 219.0Q377 163 477 163Q581 163 671 239ZM739 1071Q739 1126 708.0 1160.5Q677 1195 614 1195Q540 1195 501.5 1153.5Q463 1112 463 1044Q463 956 515 859Q615 906 655.0 935.0Q695 964 717.0 997.0Q739 1030 739 1071Z"/>
+    <path id="subtitle-002c" d="M258 -363 427 299H742L431 -363Z"/>
+    <path id="subtitle-0044" d="M1149 685Q1149 355 995.0 177.5Q841 0 556 0H135V1349H496Q824 1349 986.5 1184.5Q1149 1020 1149 685ZM852 685Q852 912 766.5 1016.5Q681 1121 491 1121H430V228H532Q852 228 852 685Z"/>
+    <path id="subtitle-004f" d="M1157 679Q1157 334 1017.0 157.0Q877 -20 615 -20Q353 -20 212.5 157.0Q72 334 72 679Q72 1024 212.5 1197.0Q353 1370 615 1370Q877 1370 1017.0 1197.0Q1157 1024 1157 679ZM858 679Q858 1138 615 1138Q371 1138 371 679Q371 449 432.5 330.5Q494 212 615 212Q736 212 797.0 330.5Q858 449 858 679Z"/>
+    <path id="subtitle-0053" d="M1165 391Q1165 199 1018.5 89.5Q872 -20 611 -20Q376 -20 228.0 79.0Q80 178 38 367L323 404Q346 310 419.0 255.5Q492 201 619 201Q751 201 814.5 243.0Q878 285 878 374Q878 440 822.0 485.5Q766 531 659 557Q444 609 355.5 647.5Q267 686 214.0 734.0Q161 782 132.5 846.5Q104 911 104 991Q104 1166 244.5 1268.0Q385 1370 615 1370Q839 1370 965.0 1281.5Q1091 1193 1128 1007L842 978Q798 1161 609 1161Q503 1161 447.0 1121.5Q391 1082 391 1008Q391 959 418.0 926.5Q445 894 491.5 871.5Q538 849 681 812Q869 766 970.0 709.5Q1071 653 1118.0 573.0Q1165 493 1165 391Z"/>
+    <path id="subtitle-0061" d="M439 -20Q282 -20 194.0 65.5Q106 151 106 306Q106 474 210.5 561.5Q315 649 523 652L746 656V711Q746 814 711.0 867.0Q676 920 598 920Q525 920 490.5 883.5Q456 847 448 767L155 781Q209 1102 610 1102Q812 1102 919.5 1003.0Q1027 904 1027 712V320Q1027 229 1047.5 194.5Q1068 160 1116 160Q1148 160 1178 166V14Q1153 8 1133.0 3.0Q1113 -2 1093.0 -5.0Q1073 -8 1050.5 -10.0Q1028 -12 998 -12Q892 -12 841.5 40.0Q791 92 781 193H775Q712 80 631.5 30.0Q551 -20 439 -20ZM746 501 612 499Q522 497 481.5 480.5Q441 464 420.0 427.5Q399 391 399 328Q399 176 519 176Q616 176 681.0 252.5Q746 329 746 446Z"/>
+    <path id="subtitle-0062" d="M140 0Q148 136 148 236V1484H429V1090L427 912H429Q470 1003 552.5 1053.0Q635 1103 746 1103Q932 1103 1032.0 956.0Q1132 809 1132 540Q1132 286 1026.0 133.0Q920 -20 737 -20Q633 -20 554.5 29.5Q476 79 431 176H427Q427 143 422.5 84.5Q418 26 412 0ZM425 547Q425 427 451.5 344.0Q478 261 526.5 216.5Q575 172 638 172Q734 172 786.5 264.0Q839 356 839 540Q839 723 787.5 817.5Q736 912 636 912Q538 912 481.5 816.0Q425 720 425 547Z"/>
+    <path id="subtitle-0063" d="M624 -20Q378 -20 244.0 126.5Q110 273 110 535Q110 803 245.0 952.5Q380 1102 628 1102Q819 1102 944.0 1006.0Q1069 910 1101 741L818 727Q806 810 758.0 859.5Q710 909 622 909Q405 909 405 546Q405 172 626 172Q706 172 760.0 222.5Q814 273 827 373L1109 360Q1094 249 1029.5 162.0Q965 75 860.0 27.5Q755 -20 624 -20Z"/>
+    <path id="subtitle-0065" d="M626 -20Q374 -20 237.0 128.5Q100 277 100 546Q100 726 164.5 850.0Q229 974 348.0 1038.0Q467 1102 630 1102Q867 1102 998.0 944.0Q1129 786 1129 495V487H395Q395 340 460.5 254.0Q526 168 640 168Q714 168 771.0 199.5Q828 231 848 297L1113 274Q1058 133 930.0 56.5Q802 -20 626 -20ZM626 925Q523 925 462.0 855.5Q401 786 397 663H857Q850 783 788.5 854.0Q727 925 626 925Z"/>
+    <path id="subtitle-0067" d="M616 -434Q430 -434 313.0 -357.0Q196 -280 169 -143L450 -110Q465 -175 512.0 -213.0Q559 -251 624 -251Q725 -251 777.0 -178.5Q829 -106 829 37V96L831 211H829Q736 12 501 12Q322 12 223.0 151.5Q124 291 124 550Q124 812 227.0 955.5Q330 1099 522 1099Q627 1099 706.0 1050.5Q785 1002 829 908H834Q834 943 838.5 1003.0Q843 1063 848 1082H1114Q1108 974 1108 832V33Q1108 -194 980.5 -314.0Q853 -434 616 -434ZM831 556Q831 720 775.0 813.0Q719 906 622 906Q522 906 469.5 815.5Q417 725 417 550Q417 376 471.0 291.5Q525 207 620 207Q722 207 776.5 301.0Q831 395 831 556Z"/>
+    <path id="subtitle-0069" d="M794 190H1147V0H118V190H513V892H223V1082H794ZM513 1277V1484H794V1277Z"/>
+    <path id="subtitle-006a" d="M864 -13Q864 -142 807.5 -234.5Q751 -327 646.5 -376.0Q542 -425 405 -425Q326 -425 244.0 -412.0Q162 -399 117 -382V-172Q253 -206 380 -206Q490 -206 536.0 -152.5Q582 -99 582 10V892H228V1082H864ZM583 1277V1484H864V1277Z"/>
+    <path id="subtitle-006c" d="M930 192 1147 190V0L798 5Q699 22 607 93Q564 126 538 206Q515 274 513 376V1294H223V1484H794V344Q796 258 817 234Q844 203 930 192ZM936 190ZM794 344ZM803 0ZM513 376Z"/>
+    <path id="subtitle-006e" d="M824 0V619Q824 760 785.5 826.0Q747 892 653 892Q549 892 486.5 803.5Q424 715 424 580V0H143V840Q143 927 140.5 982.5Q138 1038 135 1082H403Q406 1063 411.0 980.5Q416 898 416 867H420Q477 991 563.0 1047.0Q649 1103 768 1103Q1104 1103 1104 687V0Z"/>
+    <path id="subtitle-006f" d="M1137 542Q1137 273 1001.0 126.5Q865 -20 610 -20Q364 -20 228.0 126.5Q92 273 92 542Q92 810 227.0 956.0Q362 1102 616 1102Q1137 1102 1137 542ZM843 542Q843 734 792.0 821.5Q741 909 620 909Q496 909 441.5 821.0Q387 733 387 542Q387 349 442.5 260.5Q498 172 607 172Q731 172 787.0 259.5Q843 347 843 542Z"/>
+    <path id="subtitle-0073" d="M1104 316Q1104 159 975.5 69.5Q847 -20 620 -20Q397 -20 278.5 50.5Q160 121 121 270L368 307Q389 230 440.5 198.0Q492 166 620 166Q738 166 792.0 196.0Q846 226 846 290Q846 342 802.5 372.5Q759 403 655 424Q417 471 334.0 511.5Q251 552 207.5 616.5Q164 681 164 775Q164 930 283.5 1016.5Q403 1103 622 1103Q815 1103 932.5 1028.0Q1050 953 1079 811L830 785Q818 851 771.0 883.5Q724 916 622 916Q522 916 472.0 890.5Q422 865 422 805Q422 758 460.5 730.5Q499 703 590 685Q717 659 815.5 631.5Q914 604 973.5 566.0Q1033 528 1068.5 468.5Q1104 409 1104 316Z"/>
+    <path id="subtitle-0074" d="M328 892H161V1082H342L430 1364H606V1082H991V892H606V362Q606 274 622.5 243.5Q639 213 676.0 195.5Q713 178 780 178Q904 178 1035 205V19Q893 -4 834.0 -8.5Q775 -13 711 -13Q584 -13 498.5 21.5Q413 56 369.5 129.5Q326 203 326 336Z"/>
+    <path id="subtitle-0075" d="M416 1082V475Q416 337 460.5 263.5Q505 190 588 190Q678 190 736.5 278.5Q795 367 795 502V1082H1076V242Q1076 104 1084 0H816Q804 144 804 215H799Q692 -20 471 -20Q307 -20 221.0 84.5Q135 189 135 395V1082Z"/>
+  </defs>
+  <!-- Flat palette: warm gold #D7A20E, near-black #171717, paper white. -->
+  <!-- Transparent canvas: no background rectangle. -->
+  <g id="scene-window" shape-rendering="geometricPrecision">
+    <!-- 8-bit window frame / title bar -->
+    <rect x="14" y="13" width="294" height="273" fill="#FFFFFF"/>
+    <rect x="25" y="24" width="272" height="42" fill="#D7A20E"/>
+    <!-- Minimize, maximize, close -->
+    <rect x="177" y="43" width="24" height="6" fill="#FFFFFF"/>
+    <rect x="217" y="37" width="27" height="24" fill="#FFFFFF"/>
+    <rect x="224" y="43" width="13" height="12" fill="#D7A20E"/>
+    <path d="M263 36 L270 43 L277 36 L283 42 L276 49 L283 56 L277 62 L270 55 L263 62 L257 56 L264 49 L257 42 Z" fill="#FFFFFF"/>
+    <!-- White panel surround and dark scene -->
+    <rect x="25" y="77" width="272" height="200" fill="#171717"/>
+    <rect x="36" y="88" width="248" height="116" fill="#FFFFFF"/>
+    <!-- Golden-ratio composition within the 248 x 116 viewport.
+         Rear room corner: x = 38.1966% of viewport, y = 61.8034%.
+         Cube visual bounding-box centre: x = 61.8034%, y = 61.8034%.
+         Wall/floor joints share exact vertices and are clipped to the room. -->
+    <g clip-path="url(#scene-room-clip)">
+      <path d="M130.73 88 V159.69 L36 198 M130.73 159.69 L284 198"
+            fill="none" stroke="#171717" stroke-width="5"
+            stroke-linejoin="miter" stroke-linecap="square"/>
+      <!-- Gold object: a geometrically consistent, three-face isometric cube. -->
+      <path d="M189.27 125.69 L221.27 140.69 L189.27 156.69 L157.27 140.69 Z"
+            fill="#EAB52C" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M157.27 140.69 L189.27 156.69 V193.69 L157.27 177.69 Z"
+            fill="#D7A20E" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M189.27 156.69 L221.27 140.69 V177.69 L189.27 193.69 Z"
+            fill="#BA8203" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="miter"/>
+    </g>
+    <!-- DOS prompt panel -->
+    <rect x="36" y="216" width="248" height="49" fill="#FFFFFF"/>
+    <path d="M55 229 L75 240 L55 251" stroke="#171717" stroke-width="7" stroke-linecap="square" stroke-linejoin="miter" fill="none"/>
+    <rect x="96" y="239" width="11" height="10" fill="#171717"/>
+    <rect x="121" y="239" width="11" height="10" fill="#171717"/>
+    <rect x="146" y="239" width="11" height="10" fill="#171717"/>
+  </g>
+
+  <!-- GOLD: custom-drawn, sharp-cornered geometric letterforms -->
+  <g id="gold-word" fill="#D7A20E" fill-rule="evenodd">
+    <!-- G -->
+    <path d="M357 19 H471 V53 H378 V147 H438 V118 H404 V89 H471 V168 L457 182 H357 L343 168 V33 Z"/>
+    <!-- o -->
+    <path d="M497 60 H580 L594 74 V168 L580 182 H497 L483 168 V74 Z M515 92 V151 H562 V92 Z"/>
+    <!-- l -->
+    <path d="M607 19 H642 V182 H607 Z"/>
+    <!-- d -->
+    <path d="M735 19 H767 V182 H669 L655 168 V74 L670 60 H735 Z M687 92 V151 H735 V92 Z"/>
+  </g>
+  <!-- DOS: same rectilinear construction, dark counterpart -->
+  <g id="dos-word" fill="#FFFFFF" fill-rule="evenodd">
+    <!-- D -->
+    <path d="M779 19 H880 L903 41 V160 L882 182 H779 Z M811 53 V148 H860 V53 Z"/>
+    <!-- O -->
+    <path d="M930 19 H1020 L1037 36 V165 L1020 182 H930 L915 167 V34 Z M949 53 V148 H1003 V53 Z"/>
+    <!-- S -->
+    <path d="M1064 19 H1168 V53 H1085 V79 H1155 L1170 93 V165 L1154 182 H1049 V146 H1135 V120 H1065 L1049 103 V35 Z"/>
+  </g>
+  <!-- Gold divider, with a square/flat end -->
+  <rect x="343" y="204" width="827" height="9" fill="#D7A20E"/>
+
+  <!-- Subtitle: Liberation Mono Bold glyph outlines, vector paths rather than text/fonts. -->
+  <g id="subtitle" fill="#FFFFFF" transform="translate(347 273)">
+    <use href="#subtitle-0044" transform="translate(0.0000 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0069" transform="translate(30.0049 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0061" transform="translate(60.0098 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-006c" transform="translate(90.0146 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-006f" transform="translate(120.0195 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0067" transform="translate(150.0244 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0075" transform="translate(180.0293 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0065" transform="translate(210.0342 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0073" transform="translate(240.0391 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-002c" transform="translate(270.0439 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-004f" transform="translate(330.0537 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0062" transform="translate(360.0586 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-006a" transform="translate(390.0635 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0065" transform="translate(420.0684 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0063" transform="translate(450.0732 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0074" transform="translate(480.0781 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0073" transform="translate(510.0830 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0026" transform="translate(570.0928 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0053" transform="translate(630.1025 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0063" transform="translate(660.1074 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0065" transform="translate(690.1123 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-006e" transform="translate(720.1172 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0065" transform="translate(750.1221 0) scale(0.02441406 -0.02441406)"/>
+    <use href="#subtitle-0073" transform="translate(780.1270 0) scale(0.02441406 -0.02441406)"/>
+  </g>
+</svg>

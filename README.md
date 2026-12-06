@@ -1,6 +1,16 @@
 # GoldDOS Engine
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/GoldDOS-dark.svg">
+    <img src="docs/brand/GoldDOS-light.svg" alt="GoldDOS Engine" width="720">
+  </picture>
+</p>
+
 GoldDOS is a static browser engine for point-and-click adventures. The Engine supplies the runtime; a separate **Content Project** supplies the game, languages and media.
+
+> [!NOTE]
+> GoldDOS Engine is in **beta**. Features may change, and you may encounter bugs.
 
 ## Run a game
 
